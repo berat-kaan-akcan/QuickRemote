@@ -182,7 +182,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get connectionRateLimited =>
-      'Çok fazla hatalı deneme. Bir dakika sonra tekrar deneyin.';
+      'Çok fazla hatalı deneme. Birkaç dakika bekleyin ya da bilgisayarda sunucuyu durdurup yeniden başlatın.';
 
   @override
   String get connectionTimeout => 'Bağlantı zaman aşımına uğradı.';

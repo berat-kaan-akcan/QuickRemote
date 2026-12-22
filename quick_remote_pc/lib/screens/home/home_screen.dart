@@ -129,13 +129,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (Platform.isLinux)
       LinuxSetupPanel(provider: provider, framed: framed, topGap: AppSpace.sm),
     Reveal(
-      child: provider.pairingPaused
+      child: provider.pairingPause != null
           ? Padding(
               padding: const EdgeInsets.only(top: AppSpace.sm),
               child: InlineAlert(
                 tone: AppTone.danger,
                 icon: Icons.gpp_maybe_rounded,
-                message: context.l10n.pairingPaused,
+                message: context.l10n.pairingPaused(provider.pairingPause!.inMinutes),
               ),
             )
           : null,

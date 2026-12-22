@@ -74,7 +74,7 @@ udevadm trigger --action=change --sysname-match=uinput
 udevadm settle
 ''';
     try {
-      final result = await Process.run('pkexec', ['sh', '-c', script]);
+      final result = await runSystem('pkexec', ['/bin/sh', '-c', script]);
       if (result.exitCode != 0) debugPrint('uinput rule install failed: ${result.stderr}');
       return result.exitCode == 0;
     } catch (e) {
@@ -87,7 +87,7 @@ udevadm settle
 
   static Future<bool> _succeeds(String exe, List<String> args) async {
     try {
-      return (await Process.run(exe, args)).exitCode == 0;
+      return (await runSystem(exe, args)).exitCode == 0;
     } catch (_) {
       return false;
     }

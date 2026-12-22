@@ -13,8 +13,8 @@ Bu dosya şunlardan toplandı (2026-10-26, eskileri silindi, geçmişi git'te): 
 | Proje | Sonuç | Tarih |
 |---|---|---|
 | Ortak paket | 43 test geçti | 2026-12-22 |
-| PC | 395 test geçti | 2026-12-22 |
-| Telefon | 217 test geçti | 2026-12-22 |
+| PC | 412 test geçti | 2026-12-22 |
+| Telefon | 222 test geçti | 2026-12-22 |
 | Python köprüleri | 71 test geçti | 2026-11-17 |
 | Saat | 39 test geçti | 2026-12-22 |
 | `dart analyze` (üç Dart projesi), telefon ve saat `lintDebug` | hata yok | 2026-12-22 |
@@ -154,6 +154,16 @@ Kodu yazıldı, birim testlerinden geçti; izin çizimi dışında gerçek ortam
 - **Lazerin izi (Linux katmanı)**: telefonda lazer türü panelinde "İz bırak" (`SET_LASER_TRAIL`, `caps`'te `laserTrail`), varsayılan kapalı; 350 ms'de incelip soluyor.
   - **Denendi**: katman sanal bir KWin oturumunda (XWayland, yazılım çizimi) çalıştırıldı; iz düzgün, durunca kayboluyor, dururken işlemci kullanmıyor.
 - **Her telefonun kendi lazeri**: sunucu rengi, boyutu ve izi telefon başına saklıyor, işaret eden telefonunkini kullanıyor. Aynı anda yine tek telefon işaret edebiliyor.
+
+### Güvenlik taramasında bulunanlar (2026-12-22)
+
+Kritik açık bulunmadı; bir uyarı ve dört küçük not düzeltildi. Birim testleri geçti; Windows kısmı ve PIN'lerin telefonda taşınması **denenmedi** (YAPILMAYANLAR 4. ve 6. bölüm).
+
+- **PIN'in yavaş yavaş denenmesi**: 20/dk sınırının altında kalan biri 8 adresle günde 22.081 deneme yapabiliyordu (%2,45). Artık bir adresin her yeni engeli ve eşleştirmenin her yeni duraklaması öncekinin iki katı sürüyor (en çok 1 saat), toplam 50 yanlış deneme de duraklatıyor. Aynı benzetimde günde 840 deneme (%0,09). PIN'i yenilemek tek başına işe yaramıyor: tahminin tutma ihtimali yeni PIN'de de aynı. Sunucuyu durdurup başlatmak sayaçları sıfırlar; bağlı telefonlar etkilenmez.
+- **Telefondaki kayıtlı PIN'ler** artık `flutter_secure_storage`'da (Android anahtar deposu); eski sürümün düz metin PIN'leri ilk açılışta taşınıp siliniyor. Anahtar deposu çalışmazsa bilgisayar listede kalır, PIN yeniden sorulur.
+- **Windows sertifikası** depodan özel anahtarıyla siliniyor (`-DeleteKey`). Eski sürümlerin bıraktığı anahtarlar silinmiyor.
+- **Programlar tam yoldan başlatılıyor** (`runSystem`, `explorer.exe`); `pkexec`'e `/bin/sh` veriliyor, çünkü çıplak adı kullanıcının PATH'inde arıyor.
+- **GitHub'ın kendi action'ları** da commit koduyla sabit.
 
 ### CI, release ve paketler
 

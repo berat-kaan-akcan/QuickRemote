@@ -37,7 +37,7 @@ class _FakeProvider extends WebSocketServerProvider {
   @override
   String? get certFingerprint => 'Tyq5n1-6GKqC0XYXr2bTqH3RQZbZ2nS9n6mXc0Jm4hU';
   @override
-  bool get pairingPaused => paused;
+  Duration? get pairingPause => paused ? const Duration(minutes: 4) : null;
   @override
   bool get pairedOnce => paired;
   @override
@@ -145,6 +145,12 @@ void main() {
     expect(tester.takeException(), isNull);
     final stop = tester.getRect(find.text('Sunucuyu Durdur'));
     expect(stop.bottom, lessThanOrEqualTo(560));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a pause of the pairing says how long it lasts', (tester) async {
+    await _pump(tester, _FakeProvider(paused: true), const Size(440, 760));
+    expect(find.textContaining('4 dakika duraklat'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

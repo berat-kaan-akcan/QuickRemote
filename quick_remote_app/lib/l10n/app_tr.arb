@@ -77,7 +77,7 @@
   "errorUnknown": "İşlem başarısız oldu.",
   "connectionPinEmpty": "PIN kodu boş olamaz.",
   "connectionWrongPin": "PIN kodu yanlış.",
-  "connectionRateLimited": "Çok fazla hatalı deneme. Bir dakika sonra tekrar deneyin.",
+  "connectionRateLimited": "Çok fazla hatalı deneme. Birkaç dakika bekleyin ya da bilgisayarda sunucuyu durdurup yeniden başlatın.",
   "connectionTimeout": "Bağlantı zaman aşımına uğradı.",
   "connectionAuthTimeout": "Kimlik doğrulama zaman aşımına uğradı.",
   "connectionServerNotFound": "Sunucuya ulaşılamadı: {detail}",

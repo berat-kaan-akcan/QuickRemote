@@ -1,5 +1,5 @@
-import 'dart:io';
 import 'package:flutter/foundation.dart';
+import '../../linux/system_executable.dart';
 import '../input_service.dart';
 import '../pdf_viewers.dart';
 import '../slide_files.dart';
@@ -905,7 +905,7 @@ class LinuxInputService implements InputService {
       ('xdg-screensaver', ['lock']),
     ]) {
       try {
-        final result = await Process.run(exe, args);
+        final result = await runSystem(exe, args);
         if (result.exitCode == 0) return;
       } catch (_) {}
     }

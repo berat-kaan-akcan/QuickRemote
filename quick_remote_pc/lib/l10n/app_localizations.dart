@@ -539,8 +539,8 @@ abstract class AppLocalizations {
   /// No description provided for @pairingPaused.
   ///
   /// In tr, this message translates to:
-  /// **'Çok fazla hatalı PIN denemesi. Eşleştirme 1 dakika duraklatıldı ve PIN yenilendi.'**
-  String get pairingPaused;
+  /// **'Çok fazla hatalı PIN denemesi. Eşleştirme {minutes} dakika duraklatıldı ve PIN yenilendi.'**
+  String pairingPaused(int minutes);
 
   /// No description provided for @showCode.
   ///

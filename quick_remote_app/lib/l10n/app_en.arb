@@ -50,7 +50,7 @@
   "errorUnknown": "The action failed.",
   "connectionPinEmpty": "The PIN can't be empty.",
   "connectionWrongPin": "Wrong PIN.",
-  "connectionRateLimited": "Too many wrong attempts. Try again in a minute.",
+  "connectionRateLimited": "Too many wrong attempts. Wait a few minutes, or stop and start the server on the computer.",
   "connectionTimeout": "The connection timed out.",
   "connectionAuthTimeout": "Authentication timed out.",
   "connectionServerNotFound": "Couldn't reach the server: {detail}",

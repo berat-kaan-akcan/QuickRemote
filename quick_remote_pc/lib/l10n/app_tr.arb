@@ -83,7 +83,14 @@
       }
     }
   },
-  "pairingPaused": "Çok fazla hatalı PIN denemesi. Eşleştirme 1 dakika duraklatıldı ve PIN yenilendi.",
+  "pairingPaused": "Çok fazla hatalı PIN denemesi. Eşleştirme {minutes} dakika duraklatıldı ve PIN yenilendi.",
+  "@pairingPaused": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "showCode": "Kodu göster",
   "connectedDevices": "Bağlı cihazlar ({count})",
   "@connectedDevices": {

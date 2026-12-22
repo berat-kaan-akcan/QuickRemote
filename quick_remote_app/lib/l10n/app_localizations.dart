@@ -401,7 +401,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionRateLimited.
   ///
   /// In tr, this message translates to:
-  /// **'Çok fazla hatalı deneme. Bir dakika sonra tekrar deneyin.'**
+  /// **'Çok fazla hatalı deneme. Birkaç dakika bekleyin ya da bilgisayarda sunucuyu durdurup yeniden başlatın.'**
   String get connectionRateLimited;
 
   /// No description provided for @connectionTimeout.

@@ -119,6 +119,7 @@ Dört madde yazıldı (2026-11-17, YAPILANLAR "Güvenlik denetiminden kalan dör
 ### 2026-12-22 düzeltmeleri ve yeni yazılanlar
 
 - [ ] Kodu yazıldı, denenecek: eski PC uyarısı (PC sürümü `auth`'ta), PDF tam ekranından çıkış tuşu, gösteri dışında saatten siyah/beyaz ekran, kalem kalınlığı ve lazer rengi/boyutu.
+- [ ] **Kayıtlı PIN'lerin taşınması** (`flutter_secure_storage`): eski sürümle bir PC kayıtlıyken güncelle; kısayol ve kutucuk PIN sormadan bağlanmalı, `shared_prefs/FlutterSharedPreferences.xml` içinde PIN kalmamalı.
 - [ ] Telefonda Bluetooth kapatılıp açıldıktan sonra saatin lazeri yeniden akıcı (doğrudan bağlantı geri geliyor).
 
 ## 5. Saatte denenecekler (Galaxy Watch 6)
@@ -148,6 +149,7 @@ Eski deneme listesi `~/Masaüstü/QuickRemote-tasarim-ornekleri/WINDOWS-DENEME.m
   - Eski sürümden güncelleme: `%APPDATA%` altındaki uygulama klasöründe `cert_pwd.txt` gidip `cert_pwd.dpapi` geliyor mu, sertifika aynı kalıyor mu (telefon güvenlik kodu sormadan bağlanmalı)?
   - Temiz kurulum: yalnızca `cert_pwd.dpapi` oluşuyor mu, içinde parola düz metin değil mi? İkinci açılışta sertifika aynı mı?
   - `cert_pwd.dpapi`'yi bozup (birkaç bayt değiştir) ya da klasörü başka bir Windows kullanıcısına kopyalayıp aç: yeni sertifika üretilmeli, telefon güvenlik kodunu sormalı (beklenen davranış). Günlükte "Certificate password could not be decrypted" olmalı, pencere çıkmamalı.
+- [ ] **Sertifikanın özel anahtarı** (2026-12-22, Linux'ta yazıldı): temiz kurulumda sunucu açılıyor mu; önce ve sonra `certutil -user -key` çıktısını karşılaştır, yeni anahtar kalmamalı.
 - [ ] **PowerShell iş işareti** (2026-11-17; sahte süreçle testli, gerçek `powershell.exe` ile denenmedi): notlarında tek başına `___PS_DONE___` satırı olan bir sunuda notlar tam geliyor mu, slayt durumu ve ses kaymıyor mu? Normal kullanımda komutlar ve yoklama eskisi gibi mi (ilk iş 15 sn, sonrakiler 5 sn sınırı)?
 - [ ] **Hız sınırları, gerçek telefonla** (2026-11-17): touchpad, lazer ve Sunucu görünümündeki lazerle hızlı hareket ederken günlükte reddedilen bağlantı ya da takılma var mı? Telefon ağ değiştirip yeniden bağlanırken "too many new connections" görülmemeli.
 - [ ] **WPS'in ana sayfası ve `front`** (2026-12-22, Linux'ta yazıldı): ana sayfa öndeyken `other`, sunum öndeyken `editor` gelmeli. Ana sayfanın başlığı "WPS Office" varsayıldı, ölçülmedi; farklıysa `PdfViewers.wpsFrameKind` düzeltilecek.

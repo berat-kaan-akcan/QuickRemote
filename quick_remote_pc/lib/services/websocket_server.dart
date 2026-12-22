@@ -70,7 +70,7 @@ class WebSocketServer {
   int _nextClientId = 1;
 
   /// True while too many wrong PINs have paused all new pairing.
-  final ValueNotifier<bool> pairingPaused = ValueNotifier(false);
+  final ValueNotifier<Duration?> pairingPause = ValueNotifier(null);
   Timer? _pairingPauseTimer;
   final ValueNotifier<String> localIP = ValueNotifier('');
   final ValueNotifier<NetworkTrust> networkTrust = ValueNotifier(NetworkTrust.unknown);
@@ -699,14 +699,15 @@ class WebSocketServer {
   /// Close code that tells the phone not to reconnect.
   static const closedByPc = 4005;
 
-  /// Someone is guessing the PIN from several addresses: the old PIN may be
-  /// partly searched, so replace it. Connected clients stay connected.
+  /// Someone is guessing the PIN: the old one may be partly searched, so
+  /// replace it. Connected clients stay connected.
   void _onPairingPaused() {
     debugPrint('Too many wrong PINs — pairing paused, PIN replaced');
     pin.value = _authManager.generatePin();
-    pairingPaused.value = true;
+    final pause = _authManager.pauseDuration;
+    pairingPause.value = pause;
     _pairingPauseTimer?.cancel();
-    _pairingPauseTimer = Timer(AuthManager.globalPauseDuration, () => pairingPaused.value = false);
+    _pairingPauseTimer = Timer(pause, () => pairingPause.value = null);
   }
 
   void _handleMoveFrame(WebSocket ws, List<int> data) {
@@ -1046,7 +1047,7 @@ class WebSocketServer {
     _publishClients();
     pairedOnce.value = false;
     _pairingPauseTimer?.cancel();
-    pairingPaused.value = false;
+    pairingPause.value = null;
 
     clientCount.value = 0;
     laserActive.value = false;

@@ -30,7 +30,9 @@ class WebSocketServerProvider extends ChangeNotifier {
   Object? get startError => _startError;
   bool get mdnsAvailable => _mdnsAvailable;
   String? get certFingerprint => _certFingerprint;
-  bool get pairingPaused => server.pairingPaused.value;
+
+  /// How long new pairing is paused after too many wrong PINs; null while it is not.
+  Duration? get pairingPause => server.pairingPause.value;
   bool get pairedOnce => server.pairedOnce.value;
   List<ConnectedClient> get connectedClients => server.connectedClients.value;
 
@@ -45,7 +47,7 @@ class WebSocketServerProvider extends ChangeNotifier {
     server.startError.addListener(_onStartErrorChanged);
     server.mdnsAvailable.addListener(_onMdnsChanged);
     server.certFingerprint.addListener(_onCertFingerprintChanged);
-    server.pairingPaused.addListener(notifyListeners);
+    server.pairingPause.addListener(notifyListeners);
     server.pairedOnce.addListener(notifyListeners);
     server.connectedClients.addListener(notifyListeners);
     _init();
@@ -139,7 +141,7 @@ class WebSocketServerProvider extends ChangeNotifier {
     server.startError.removeListener(_onStartErrorChanged);
     server.mdnsAvailable.removeListener(_onMdnsChanged);
     server.certFingerprint.removeListener(_onCertFingerprintChanged);
-    server.pairingPaused.removeListener(notifyListeners);
+    server.pairingPause.removeListener(notifyListeners);
     server.pairedOnce.removeListener(notifyListeners);
     server.connectedClients.removeListener(notifyListeners);
     server.stop();

@@ -185,7 +185,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionRateLimited =>
-      'Too many wrong attempts. Try again in a minute.';
+      'Too many wrong attempts. Wait a few minutes, or stop and start the server on the computer.';
 
   @override
   String get connectionTimeout => 'The connection timed out.';

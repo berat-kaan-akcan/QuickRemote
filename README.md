@@ -274,6 +274,7 @@ QuickRemote/
 | **wakelock_plus** | Ekran uyku engelleme |
 | **permission_handler** | Gerekli sistem izinlerinin yönetimi |
 | **crypto** | Sertifika parmak izi (SHA-256) |
+| **flutter_secure_storage** | Kayıtlı PIN'lerin şifreli saklanması |
 | **provider** | Durum yönetimi |
 | **shared_preferences** | Ayarlar, son cihazlar ve sabitlenen sertifikalar |
 | **share_plus & url_launcher** | Günlüğü paylaşma, sorun bildirme |

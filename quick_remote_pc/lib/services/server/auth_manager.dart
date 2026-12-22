@@ -7,23 +7,36 @@ import 'dart:math';
 /// Limits apply per remote IP and globally, and they are checked both when a
 /// socket opens and for every PIN attempt, so sockets opened before an IP was
 /// blocked cannot keep guessing.
+///
+/// Every further block of an address, and every further pause of all pairing,
+/// lasts twice as long as the one before, up to [maxWait]. That, not a new
+/// PIN, is what keeps slow guessing hopeless: a guess is as likely to hit the
+/// new PIN as the old one, so only fewer guesses help. Stopping the server
+/// ([reset]) starts over.
 class AuthManager {
   AuthManager({DateTime Function()? clock}) : _now = clock ?? DateTime.now;
 
   static const pinLength = 6;
 
   static const maxFailedAttemptsPerIp = 5;
+
+  /// The first block of an address.
   static const ipBlockDuration = Duration(seconds: 60);
+
+  /// The longest block of an address and the longest pause.
+  static const maxWait = Duration(hours: 1);
 
   /// Unauthenticated sockets allowed at once, per IP and in total.
   static const maxPendingPerIp = 3;
   static const maxPendingTotal = 32;
 
   /// More than [maxGlobalFailures] wrong PINs within [globalFailureWindow],
-  /// from any number of IPs, pauses all new pairing for [globalPauseDuration].
-  /// Clients that are already authenticated are not affected.
+  /// from any number of IPs, pauses all new pairing, the first time for
+  /// [globalPauseDuration]. So do [maxFailuresBetweenPauses] in all, however
+  /// slowly they come. Clients that are already authenticated are not affected.
   static const maxGlobalFailures = 20;
   static const globalFailureWindow = Duration(seconds: 60);
+  static const maxFailuresBetweenPauses = 50;
   static const globalPauseDuration = Duration(seconds: 60);
 
   final DateTime Function() _now;
@@ -31,10 +44,28 @@ class AuthManager {
 
   final Map<String, int> _failedAttempts = {};
   final Map<String, DateTime> _blockedIPs = {};
+
+  /// How often each address was blocked since its last right PIN.
+  final Map<String, int> _blockCounts = {};
   final Map<String, int> _pending = {};
   int _pendingTotal = 0;
   final Queue<DateTime> _recentFailures = Queue();
   DateTime? _globalPauseUntil;
+  int _failuresSincePause = 0;
+  int _pauseCount = 0;
+
+  /// How long the last pause of all pairing lasts, from its start.
+  Duration get pauseDuration => _pauseDuration;
+  Duration _pauseDuration = Duration.zero;
+
+  /// [first], doubled for each of the [earlier] times, at most [maxWait].
+  static Duration _doubled(Duration first, int earlier) {
+    var wait = first;
+    for (var i = 0; i < earlier && wait < maxWait; i++) {
+      wait *= 2;
+    }
+    return wait < maxWait ? wait : maxWait;
+  }
 
   /// The key that rate limits are counted under for [address].
   ///
@@ -126,8 +157,10 @@ class AuthManager {
     final now = _now();
     final failures = (_failedAttempts[ip] ?? 0) + 1;
     _failedAttempts[ip] = failures;
-    if (failures >= maxFailedAttemptsPerIp) {
-      _blockedIPs[ip] = now.add(ipBlockDuration);
+    if (failures >= maxFailedAttemptsPerIp && !_blockedIPs.containsKey(ip)) {
+      final earlier = _blockCounts[ip] ?? 0;
+      _blockedIPs[ip] = now.add(_doubled(ipBlockDuration, earlier));
+      _blockCounts[ip] = earlier + 1;
     }
 
     _recentFailures.addLast(now);
@@ -135,9 +168,12 @@ class AuthManager {
         now.difference(_recentFailures.first) > globalFailureWindow) {
       _recentFailures.removeFirst();
     }
-    if (_recentFailures.length > maxGlobalFailures) {
-      _globalPauseUntil = now.add(globalPauseDuration);
+    _failuresSincePause++;
+    if (_recentFailures.length > maxGlobalFailures || _failuresSincePause >= maxFailuresBetweenPauses) {
+      _pauseDuration = _doubled(globalPauseDuration, _pauseCount++);
+      _globalPauseUntil = now.add(_pauseDuration);
       _recentFailures.clear();
+      _failuresSincePause = 0;
       return true;
     }
     return false;
@@ -146,6 +182,7 @@ class AuthManager {
   void recordSuccessfulAuth(String ip) {
     _failedAttempts.remove(ip);
     _blockedIPs.remove(ip);
+    _blockCounts.remove(ip);
   }
 
   int getFailedAttempts(String ip) {
@@ -155,9 +192,13 @@ class AuthManager {
   void reset() {
     _failedAttempts.clear();
     _blockedIPs.clear();
+    _blockCounts.clear();
     _pending.clear();
     _pendingTotal = 0;
     _recentFailures.clear();
     _globalPauseUntil = null;
+    _failuresSincePause = 0;
+    _pauseCount = 0;
+    _pauseDuration = Duration.zero;
   }
 }
