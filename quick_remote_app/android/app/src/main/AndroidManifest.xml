@@ -1,4 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Never asked for (Google Play restricts it): SessionService.kt runs
+         without the battery optimization exemption. Removed should a
+         library bring it in. -->
+    <uses-permission
+        android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+        tools:node="remove" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -6,7 +13,6 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Bluetooth Classic HID (phone-as-keyboard/mouse, API 28+). The PC
@@ -107,10 +113,11 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/quickremote" />
             </intent-filter>
         </service>
-        <!-- flutter_background does not declare its service; Android 14+ also
-             requires a type. connectedDevice: it keeps the session with the PC. -->
+        <!-- Keeps the session with the PC (or the Bluetooth keyboard) while
+             the phone is locked (SessionService.kt). connectedDevice: required
+             on Android 14+; its prerequisite is CHANGE_WIFI_MULTICAST_STATE. -->
         <service
-            android:name="de.julianassmann.flutter_background.IsolateHolderService"
+            android:name=".SessionService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
         <!-- Don't delete the meta-data below.

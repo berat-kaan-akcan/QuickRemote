@@ -13,6 +13,7 @@ class ShowToggleButton extends StatelessWidget {
     required this.startLabel,
     required this.endLabel,
     this.startIcon = Icons.play_arrow_rounded,
+    this.endIcon = Icons.stop_rounded,
     this.onTap,
     this.compact = false,
   });
@@ -21,6 +22,7 @@ class ShowToggleButton extends StatelessWidget {
   final String startLabel;
   final String endLabel;
   final IconData startIcon;
+  final IconData endIcon;
   final VoidCallback? onTap;
   final bool compact;
 
@@ -54,7 +56,7 @@ class ShowToggleButton extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(running ? Icons.stop_rounded : startIcon, color: fg, size: compact ? 24 : 28),
+              Icon(running ? endIcon : startIcon, color: fg, size: compact ? 24 : 28),
               const SizedBox(width: AppSpace.xs),
               Flexible(
                 child: Text(

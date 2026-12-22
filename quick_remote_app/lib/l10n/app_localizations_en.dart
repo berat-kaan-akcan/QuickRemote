@@ -347,6 +347,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remoteConnectionLost => 'Connection lost, reconnecting...';
 
   @override
+  String get pcAppOutdated =>
+      'QuickRemote on the computer is older than on this phone. If some features do not work, update the PC app.';
+
+  @override
   String get remoteReconnected => 'Reconnected!';
 
   @override
@@ -421,6 +425,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get actionExitFullScreen => 'Exit full screen';
+
+  @override
   String get actionEnd => 'End';
 
   @override
@@ -490,6 +497,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get colorPurple => 'Purple';
 
   @override
+  String get colorOrange => 'Orange';
+
+  @override
+  String get penWidthTitle => 'Width';
+
+  @override
+  String penWidthLevel(int level) {
+    return 'Width $level';
+  }
+
+  @override
+  String get laserSizeSmall => 'Small';
+
+  @override
+  String get laserSizeMedium => 'Medium';
+
+  @override
+  String get laserSizeLarge => 'Large';
+
+  @override
   String get penColorTitle => 'Pen Color';
 
   @override
@@ -524,6 +551,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolZoom => 'Magnifier';
+
+  @override
+  String get laserTrail => 'Trail';
 
   @override
   String get laserStyleTitle => 'Laser style';
@@ -1347,6 +1377,19 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return '**What happened?**\n\n\n**How can it be reproduced?**\n\n\n---\nQuickRemote $version (phone)\nPlatform: $platform\nPrograms on the PC: $presenters\nBluetooth target: $btTarget\n\nYou can attach the log (Settings → Share error log) on this page.';
   }
+
+  @override
+  String get settingsPrivacyTitle => 'Privacy policy';
+
+  @override
+  String get settingsPrivacySubtitle =>
+      'The app sends no data to its developer. Opens in your browser.';
+
+  @override
+  String get settingsLicensesTitle => 'Open source licenses';
+
+  @override
+  String get settingsLicensesSubtitle => 'The libraries and fonts the app uses';
 
   @override
   String get settingsCapabilitiesTitle => 'What works where';

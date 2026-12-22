@@ -4,6 +4,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+/// [RawServerSocket.bind]; tests hand in one that fails.
+typedef BindSocket = Future<RawServerSocket> Function(dynamic address, int port);
+
 /// A TLS server socket whose handshakes time out, for [HttpServer.listenOn].
 ///
 /// `HttpServer.bindSecure` waits for a client's TLS handshake forever: a
@@ -54,8 +57,9 @@ class TlsHandshakeGate extends Stream<Socket> implements ServerSocket {
     int maxStartsPerClient = 20,
     int maxStartsTotal = 100,
     Duration startWindow = const Duration(seconds: 10),
+    @visibleForTesting BindSocket bindSocket = RawServerSocket.bind,
   }) async {
-    final server = await RawServerSocket.bind(address, port);
+    final server = await bindSocket(address, port);
     return TlsHandshakeGate._(
       server,
       context,
@@ -68,6 +72,31 @@ class TlsHandshakeGate extends Stream<Socket> implements ServerSocket {
       maxStartsTotal: maxStartsTotal,
       startWindow: startWindow,
     );
+  }
+
+  /// System errors of a PC without IPv6 (the protocol, or any address of it,
+  /// is missing): EAFNOSUPPORT and EADDRNOTAVAIL on Linux, their Winsock
+  /// counterparts on Windows.
+  static const _noIPv6 = {97, 99, 10047, 10049};
+
+  /// [bind] on every address of the PC: IPv6 and IPv4 through one socket,
+  /// or IPv4 alone where IPv6 is switched off.
+  static Future<TlsHandshakeGate> bindAny(
+    int port,
+    SecurityContext context, {
+    bool Function(InternetAddress remote) accepts = _acceptAll,
+    required String Function(InternetAddress remote) clientKey,
+    @visibleForTesting BindSocket bindSocket = RawServerSocket.bind,
+  }) async {
+    Future<TlsHandshakeGate> on(InternetAddress address) =>
+        bind(address, port, context, accepts: accepts, clientKey: clientKey, bindSocket: bindSocket);
+    try {
+      return await on(InternetAddress.anyIPv6);
+    } on SocketException catch (e) {
+      if (!_noIPv6.contains(e.osError?.errorCode)) rethrow;
+      debugPrint('No IPv6 on this computer, listening on IPv4 only ($e)');
+      return on(InternetAddress.anyIPv4);
+    }
   }
 
   static bool _acceptAll(InternetAddress _) => true;

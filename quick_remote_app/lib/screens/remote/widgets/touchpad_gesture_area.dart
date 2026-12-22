@@ -23,6 +23,10 @@ class TouchpadGestureArea extends StatefulWidget {
   /// False while no slideshow runs (see [TouchpadSurface.enabled]).
   final bool enabled;
 
+  /// The tool of a single touch: the laser, or [drawTool] where the program
+  /// has no laser to give.
+  final DrawTool tapTool;
+
   /// What a touch sends for the laser: MODE_LASER, or MODE_SPOTLIGHT.
   final String laserCommand;
 
@@ -36,6 +40,7 @@ class TouchpadGestureArea extends StatefulWidget {
     this.laserLabel,
     this.laserIcon,
     this.enabled = true,
+    this.tapTool = DrawTool.laser,
     this.laserCommand = RemoteCommands.modeLaser,
   });
 
@@ -85,7 +90,7 @@ class _TouchpadGestureAreaState extends State<TouchpadGestureArea> with SingleTi
         (pos - _lastPointerUpPosition!).distance < 80;
 
     _isDrawActive = true;
-    _activeTool = isDoubleTap ? widget.drawTool : DrawTool.laser;
+    _activeTool = isDoubleTap ? widget.drawTool : widget.tapTool;
     _fade.stop();
     _trail.start(pos, _activeTool, widget.inks[_activeTool]);
     final gesture = ++_gesture;
@@ -179,6 +184,7 @@ class _TouchpadGestureAreaState extends State<TouchpadGestureArea> with SingleTi
         isDrawActive: _isDrawActive,
         activeTool: _activeTool,
         selectedTool: widget.drawTool,
+        tapTool: widget.tapTool,
         laserLabel: widget.laserLabel,
         laserIcon: widget.laserIcon,
         trail: _trail,

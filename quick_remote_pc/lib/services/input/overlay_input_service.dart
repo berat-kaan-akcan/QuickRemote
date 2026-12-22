@@ -5,12 +5,15 @@ import 'input_service.dart';
 
 /// A stroke as the overlay drew it: positions are fractions of its monitor.
 class InkStroke {
-  InkStroke({required this.highlighter, required this.rgb, required this.points});
+  InkStroke({required this.highlighter, required this.rgb, required this.points, this.width = 1});
 
   final bool highlighter;
 
   /// 0xRRGGBB.
   final int rgb;
+
+  /// Times the usual width (SET_PEN_WIDTH, the pen only).
+  final double width;
   final List<(double, double)> points;
 }
 
@@ -76,6 +79,25 @@ class OverlayInputService implements InputService {
   /// BGR, as the phones send them; red and yellow, the phone's first ones.
   int _penBgr = 0x0000FF;
   int _highlighterBgr = 0x00FFFF;
+
+  /// The pen's width (SET_PEN_WIDTH), times the usual.
+  double _penWidth = 1;
+
+  /// The laser dot's color (0xRRGGBB) and size (SET_LASER_STYLE); null:
+  /// the overlay's own until a phone sets one.
+  (int, double)? _laserStyle;
+
+  /// The trail behind the dot (SET_LASER_TRAIL); null: never asked for.
+  bool? _laserTrail;
+
+  /// The overlay's own style (AppColors.laser), told to it only to undo
+  /// another one.
+  static const _usualLaserStyle = (0xFF6A3D, 1.0);
+
+  /// Pen width levels 1..5 and laser size levels 1..3 as multiples of the
+  /// usual size (the middle level).
+  static const _penWidths = [0.5, 0.75, 1.0, 1.5, 2.0];
+  static const _laserSizes = [0.7, 1.0, 1.5];
 
   List<InkStroke> _strokes = [];
 
@@ -181,7 +203,7 @@ class OverlayInputService implements InputService {
     }
     return capture.withInk([
       for (final stroke in _strokes)
-        (highlighter: stroke.highlighter, rgb: stroke.rgb, points: List.of(stroke.points)),
+        (highlighter: stroke.highlighter, rgb: stroke.rgb, width: stroke.width, points: List.of(stroke.points)),
     ]);
   }
 
@@ -195,6 +217,8 @@ class OverlayInputService implements InputService {
     if (!_overlayAvailable) return caps;
     return caps.plus({
       if (_useOverlay) ...const [
+        RemoteCaps.penWidth,
+        RemoteCaps.laserStyle,
         RemoteCaps.laser,
         RemoteCaps.pen,
         RemoteCaps.highlighter,
@@ -203,6 +227,7 @@ class OverlayInputService implements InputService {
         RemoteCaps.colors,
         RemoteCaps.undo,
       ],
+      if (_useOverlay && _overlay.supportsTrail) RemoteCaps.laserTrail,
       if (!_showRunning) RemoteCaps.blank,
       RemoteCaps.spotlight,
       if (zoomAvailable) RemoteCaps.zoom,
@@ -229,6 +254,7 @@ class OverlayInputService implements InputService {
     // At once: the motion that follows goes to the overlay, not the cursor.
     _overlayLaser = true;
     if (await _place()) {
+      _applyLaserStyle();
       _overlay.show();
       return;
     }
@@ -251,6 +277,7 @@ class OverlayInputService implements InputService {
     _hideOverlay();
     _spotlight = true;
     if (await _place()) {
+      _applyLaserStyle();
       _overlay.spotlight(true);
       return;
     }
@@ -396,8 +423,9 @@ class OverlayInputService implements InputService {
     }
     final highlighter = tool == _InkTool.highlighter;
     final rgb = _rgb(highlighter ? _highlighterBgr : _penBgr);
-    _strokes.add(InkStroke(highlighter: highlighter, rgb: rgb, points: [(_x, _y)]));
-    _overlay.inkBegin(highlighter: highlighter, rgb: rgb, relX: _x, relY: _y);
+    final width = highlighter ? 1.0 : _penWidth;
+    _strokes.add(InkStroke(highlighter: highlighter, rgb: rgb, points: [(_x, _y)], width: width));
+    _overlay.inkBegin(highlighter: highlighter, rgb: rgb, relX: _x, relY: _y, width: width);
   }
 
   @override
@@ -453,7 +481,7 @@ class OverlayInputService implements InputService {
     _overlay.inkClear();
     for (final stroke in _strokes) {
       final (x, y) = stroke.points.first;
-      _overlay.inkBegin(highlighter: stroke.highlighter, rgb: stroke.rgb, relX: x, relY: y);
+      _overlay.inkBegin(highlighter: stroke.highlighter, rgb: stroke.rgb, relX: x, relY: y, width: stroke.width);
       for (final (x, y) in stroke.points.skip(1)) {
         _overlay.inkTo(x, y);
       }
@@ -506,6 +534,10 @@ class OverlayInputService implements InputService {
     _clearInk();
     _kept.clear();
     _unblank();
+    // The next phone's remote starts with the usual ones.
+    _penWidth = 1;
+    if (_laserStyle != null) _laserStyle = _usualLaserStyle;
+    if (_laserTrail != null) _laserTrail = false;
     _inner.phonesGone();
   }
 
@@ -530,6 +562,36 @@ class OverlayInputService implements InputService {
   Future<void> setHighlighterColor(int bgrColor) async {
     _highlighterBgr = bgrColor;
     if (!_useOverlay) await _inner.setHighlighterColor(bgrColor);
+  }
+
+  @override
+  void setPenWidth(int level) {
+    _penWidth = _penWidths[(level - 1).clamp(0, _penWidths.length - 1)];
+    _inner.setPenWidth(level);
+  }
+
+  @override
+  void setLaserStyle(int bgrColor, int size) {
+    _laserStyle = (_rgb(bgrColor), _laserSizes[(size - 1).clamp(0, _laserSizes.length - 1)]);
+    // A dot on screen changes at once; otherwise with the next laser.
+    if (_overlayPointer) _applyLaserStyle();
+    _inner.setLaserStyle(bgrColor, size);
+  }
+
+  @override
+  void setLaserTrail(bool on) {
+    _laserTrail = on;
+    if (_overlayPointer) _overlay.laserTrail(on);
+    _inner.setLaserTrail(on);
+  }
+
+  /// Tells the overlay the laser's style (its helper may have started
+  /// again since): before every dot it shows.
+  void _applyLaserStyle() {
+    final style = _laserStyle;
+    if (style != null) _overlay.laserStyle(style.$1, style.$2);
+    final trail = _laserTrail;
+    if (trail != null) _overlay.laserTrail(trail);
   }
 
   /// The phones send BGR (PowerPoint's order).

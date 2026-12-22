@@ -55,6 +55,9 @@ abstract class LaserOverlay {
   /// Whether it has a magnifier ([zoom]): Windows only.
   bool get supportsZoom;
 
+  /// Whether it can draw a trail behind the dot ([laserTrail]): Linux only.
+  bool get supportsTrail;
+
   /// Starts the overlay and puts it on the monitor of [area] (the show's
   /// window), else on the primary one; a new monitor drops the ink. With
   /// [keep] it stays where it is. False when it could not start.
@@ -69,8 +72,15 @@ abstract class LaserOverlay {
   /// No dot.
   void hide();
 
-  /// A new stroke in [rgb] (0xRRGGBB), see-through for the [highlighter].
-  void inkBegin({required bool highlighter, required int rgb, required double relX, required double relY});
+  /// A new stroke in [rgb] (0xRRGGBB), see-through for the [highlighter],
+  /// [width] times the usual width.
+  void inkBegin({
+    required bool highlighter,
+    required int rgb,
+    required double relX,
+    required double relY,
+    double width = 1,
+  });
 
   void inkTo(double relX, double relY);
 
@@ -89,4 +99,11 @@ abstract class LaserOverlay {
 
   /// A round magnifier at the dot's place ([move]), in place of the dot.
   void zoom(bool on);
+
+  /// The dot's color [rgb] (0xRRGGBB) and size, [scale] times the usual;
+  /// kept until the next call (the overlay's own orange at 1 before).
+  void laserStyle(int rgb, double scale);
+
+  /// A short fading trail behind the dot; none until turned on.
+  void laserTrail(bool on);
 }

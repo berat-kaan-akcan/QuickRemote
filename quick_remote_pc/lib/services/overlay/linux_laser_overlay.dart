@@ -15,8 +15,8 @@ import 'laser_overlay.dart';
 /// Lines on its stdin: `area X Y W H` (the monitor holding that window's
 /// middle; bare `area`: the primary one), `show`, `move X Y` (fractions of
 /// that monitor), `hide`, `ink begin pen|highlighter RRGGBB X Y`, `ink to
-/// X Y`, `ink end`, `ink clear`, `spotlight on|off`, `blank RRGGBB|off`.
-/// It answers
+/// X Y`, `ink end`, `ink clear`, `spotlight on|off`, `blank RRGGBB|off`,
+/// `laser RRGGBB SCALE`, `trail on|off`. It answers
 /// `ready W H` once, or `error <reason>` and exits.
 class LinuxLaserOverlay implements LaserOverlay {
   LinuxLaserOverlay._();
@@ -52,10 +52,29 @@ class LinuxLaserOverlay implements LaserOverlay {
   void hide() => _write('hide');
 
   @override
-  void inkBegin({required bool highlighter, required int rgb, required double relX, required double relY}) {
-    final hex = (rgb & 0xFFFFFF).toRadixString(16).padLeft(6, '0');
-    _write('ink begin ${highlighter ? 'highlighter' : 'pen'} $hex ${_xy(relX, relY)}');
+  void inkBegin({
+    required bool highlighter,
+    required int rgb,
+    required double relX,
+    required double relY,
+    double width = 1,
+  }) {
+    // The width only when not the usual one: a helper from before it reads
+    // the line without.
+    final scale = width == 1 ? '' : ' ${width.toStringAsFixed(3)}';
+    _write('ink begin ${highlighter ? 'highlighter' : 'pen'} ${_hex(rgb)} ${_xy(relX, relY)}$scale');
   }
+
+  @override
+  void laserStyle(int rgb, double scale) => _write('laser ${_hex(rgb)} ${scale.toStringAsFixed(3)}');
+
+  @override
+  bool get supportsTrail => true;
+
+  @override
+  void laserTrail(bool on) => _write('trail ${on ? 'on' : 'off'}');
+
+  static String _hex(int rgb) => (rgb & 0xFFFFFF).toRadixString(16).padLeft(6, '0');
 
   @override
   void inkTo(double relX, double relY) => _write('ink to ${_xy(relX, relY)}');

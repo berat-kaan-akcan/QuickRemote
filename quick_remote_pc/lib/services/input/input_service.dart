@@ -14,8 +14,9 @@ typedef ScreenArea = ({int x, int y, int width, int height});
 typedef SlideImage = ({Uint8List jpeg, int width, int height});
 
 /// A stroke of QuickRemote's overlay to draw on a [ScreenCapture]: points
-/// are fractions of the picture, [rgb] is 0xRRGGBB.
-typedef CaptureStroke = ({bool highlighter, int rgb, List<(double, double)> points});
+/// are fractions of the picture, [rgb] is 0xRRGGBB, [width] times the
+/// usual width.
+typedef CaptureStroke = ({bool highlighter, int rgb, double width, List<(double, double)> points});
 
 /// A window's picture as raw pixels: [width] × [height], 4 bytes a pixel in
 /// blue, green, red, unused order (Windows' and X11's 32-bit layout), rows
@@ -96,6 +97,15 @@ abstract class InputService {
   void eraseAllInk();
   Future<void> setPenColor(int bgrColor);
   Future<void> setHighlighterColor(int bgrColor);
+
+  /// The pen's width level (SET_PEN_WIDTH, 1..RemoteCommands.penWidthLevels)
+  /// and the laser's color (BGR) and size level (SET_LASER_STYLE). Only
+  /// QuickRemote's overlay draws them; the programs' own tools ignore them.
+  void setPenWidth(int level);
+  void setLaserStyle(int bgrColor, int size);
+
+  /// The trail behind the laser's dot (SET_LASER_TRAIL), the overlay's too.
+  void setLaserTrail(bool on);
   Future<void> pptMediaPlayPause();
   Future<void> pptMediaRewind();
 

@@ -108,6 +108,13 @@ class FakeInputService implements InputService {
   @override
   Future<void> setHighlighterColor(int bgrColor) async =>
       calls.add('setHighlighterColor:$bgrColor');
+  @override
+  void setPenWidth(int level) => calls.add('setPenWidth:$level');
+  @override
+  void setLaserStyle(int bgrColor, int size) => calls.add('setLaserStyle:$bgrColor:$size');
+
+  @override
+  void setLaserTrail(bool on) => calls.add('setLaserTrail:$on');
 
   /// What [takeOverWps] answers.
   RemoteError? takeOverError;
@@ -184,9 +191,15 @@ class FakeLaserOverlay implements LaserOverlay {
     required int rgb,
     required double relX,
     required double relY,
+    double width = 1,
   }) => calls.add(
-    'inkBegin:${highlighter ? 'highlighter' : 'pen'}:${rgb.toRadixString(16).padLeft(6, '0')}',
+    'inkBegin:${highlighter ? 'highlighter' : 'pen'}:${rgb.toRadixString(16).padLeft(6, '0')}'
+    '${width == 1 ? '' : ':x$width'}',
   );
+
+  @override
+  void laserStyle(int rgb, double scale) =>
+      calls.add('laserStyle:${rgb.toRadixString(16).padLeft(6, '0')}:x$scale');
 
   @override
   void inkTo(double relX, double relY) => calls.add('inkTo');
@@ -199,6 +212,12 @@ class FakeLaserOverlay implements LaserOverlay {
 
   @override
   bool supportsZoom = false;
+
+  @override
+  bool supportsTrail = false;
+
+  @override
+  void laserTrail(bool on) => calls.add('laserTrail:${on ? 'on' : 'off'}');
 
   @override
   void zoom(bool on) => calls.add('zoom:${on ? 'on' : 'off'}');

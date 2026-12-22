@@ -64,6 +64,21 @@ class ShowInfo {
   /// screen"): a PDF viewer or a browser without a presentation site.
   bool get startsFullScreen => viewer && site == null;
 
+  /// The viewer in front is in full screen, or the site in front shows
+  /// (`fullScreen` in caps): the start key becomes an end key (END leaves
+  /// it). Only from a PC that says so.
+  bool get inFullScreen => viewer && (caps?.has(RemoteCaps.fullScreen) ?? false);
+
+  /// The start key reads "Exit full screen": a PDF viewer or browser in
+  /// full screen (a site's show reads "End").
+  bool get exitsFullScreen => inFullScreen && site == null;
+
+  /// The start key ends something: a show, or a viewer's full screen.
+  bool get endsShow => running || inFullScreen;
+
+  /// What the start key sends now.
+  String get startOrEnd => endsShow ? RemoteCommands.end : RemoteCommands.start;
+
   bool _can(String cap, bool guess) => caps == null ? guess : caps!.has(cap);
 
   /// Without a show only the PC's overlay draws the tools.
@@ -102,6 +117,12 @@ class ShowInfo {
   bool get spotlight => _can(RemoteCaps.spotlight, _overlay);
   bool get zoom => _can(RemoteCaps.zoom, _overlay && _zoom);
   bool get undo => _can(RemoteCaps.undo, _overlay);
+
+  /// The pen's width and the laser's color and size (the overlay draws
+  /// them); only a PC that says so.
+  bool get penWidth => caps?.has(RemoteCaps.penWidth) ?? false;
+  bool get laserStyle => caps?.has(RemoteCaps.laserStyle) ?? false;
+  bool get laserTrail => caps?.has(RemoteCaps.laserTrail) ?? false;
 
   /// A WPS the user started can move to the WPS the PC drives
   /// (WPS_TAKE_OVER); only a PC that says so.

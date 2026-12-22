@@ -4,7 +4,8 @@ package com.quickremote.wear.phone
  * The slideshow on the computer. [current] is 0 while the program does not
  * tell the slide. [laserAnywhere]: the computer draws the laser itself, so
  * it works without a show too. [viewer]: a PDF viewer or browser is in front
- * and no show runs, so Start puts it in full screen.
+ * and no show runs, so Start puts it in full screen. [blankAnywhere]: the
+ * computer covers its screen black or white without a show too.
  */
 data class Show(
     val running: Boolean,
@@ -12,6 +13,7 @@ data class Show(
     val total: Int,
     val laserAnywhere: Boolean = false,
     val viewer: Boolean = false,
+    val blankAnywhere: Boolean = false,
 )
 
 /** What the watch's laser is on the computer ([WearProtocol.KEY_POINTER]). */

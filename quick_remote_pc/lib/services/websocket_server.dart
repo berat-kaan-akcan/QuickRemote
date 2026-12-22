@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:async';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import '../app_version.dart';
 import 'input/command_router.dart';
 import 'input_simulator.dart';
 import 'mouse_controller.dart';
@@ -73,8 +74,8 @@ class WebSocketServer {
   Timer? _pairingPauseTimer;
   final ValueNotifier<String> localIP = ValueNotifier('');
   final ValueNotifier<NetworkTrust> networkTrust = ValueNotifier(NetworkTrust.unknown);
-  /// Why the last start() failed (null when it succeeded).
-  /// Why the last start failed (the UI words it: l10n/start_error_text.dart).
+  /// Why the last start failed, null when it succeeded (the UI words it:
+  /// l10n/start_error_text.dart).
   final ValueNotifier<Object?> startError = ValueNotifier(null);
   /// Whether the mDNS advertisement succeeded (auto-discovery on the phone).
   final ValueNotifier<bool> mdnsAvailable = ValueNotifier(true);
@@ -137,6 +138,18 @@ class WebSocketServer {
   /// Phones whose gesture began while another phone owned the pointer: the
   /// rest of that gesture is dropped too.
   final Set<WebSocket> _gestureBlocked = {};
+
+  /// The laser commands each phone sent (SET_LASER_STYLE, SET_LASER_TRAIL),
+  /// by prefix, and the ones the overlay was last given: every phone points
+  /// with its own laser ([_useLaserOf]).
+  final Map<WebSocket, Map<String, String>> _lasers = {};
+  final Map<String, String> _laserInUse = {};
+
+  /// What a phone that never sent one points with.
+  static final _usualLaser = {
+    'SET_LASER_STYLE': RemoteCommands.laserStyle(RemoteCommands.laserBgrDefault, RemoteCommands.laserSizeDefault),
+    'SET_LASER_TRAIL': RemoteCommands.laserTrail(false),
+  };
 
   // Last press of a command in [_onePressCommands], see _isEchoOfOtherPhone.
   String? _lastPress;
@@ -324,8 +337,7 @@ class WebSocketServer {
       for (var i = 0; i < maxRetries; i++) {
         try {
           _port = port + i;
-          final gate = await TlsHandshakeGate.bind(
-            InternetAddress.anyIPv6,
+          final gate = await TlsHandshakeGate.bindAny(
             _port,
             ctx,
             accepts: _localNetwork.allows,
@@ -477,6 +489,7 @@ class WebSocketServer {
     _commandWindows.remove(ws);
     _moveWindows.remove(ws);
     _keepInk.remove(ws);
+    _lasers.remove(ws);
     _moves.remove(ws)?.dispose();
     _byteLimits.remove(ws);
     if (_leftButtonHeld.remove(ws)) {
@@ -501,6 +514,7 @@ class WebSocketServer {
         laserActive.value = false;
         // Nobody is left to clear what the overlay shows.
         InputSimulator.phonesGone();
+        _laserInUse.clear();
       }
     }
   }
@@ -652,6 +666,9 @@ class WebSocketServer {
       // LASER_ABS move frames: the laser where the finger is on the slide
       // picture.
       'absLaser': true,
+      // This build's version: a phone newer than the PC asks the user to
+      // update the PC app (protocol features it lacks show as missing).
+      'version': appVersion,
     });
 
     debugPrint('Client authenticated. Authenticated count: ${_authenticatedClients.length}');
@@ -870,7 +887,29 @@ class WebSocketServer {
       _send(ws, {'type': 'ack', 'command': command});
       return;
     }
+    if (_gestureStartCommands.contains(command)) _useLaserOf(ws);
+    final setting = command.split(':').first;
+    if (_usualLaser.containsKey(setting)) {
+      (_lasers[ws] ??= {})[setting] = command;
+      final owner = _currentGestureOwner();
+      if (owner != null && owner != ws) {
+        // Not on the dot another phone is showing: with this one's next.
+        _send(ws, {'type': 'ack', 'command': command});
+        return;
+      }
+      _laserInUse[setting] = command;
+    }
     _runCommand(ws, command);
+  }
+
+  /// Gives the overlay [ws]'s laser where it differs from the last one used.
+  void _useLaserOf(WebSocket ws) {
+    for (final MapEntry(key: setting, value: usual) in _usualLaser.entries) {
+      final own = _lasers[ws]?[setting] ?? usual;
+      if (own == (_laserInUse[setting] ?? usual)) continue;
+      _laserInUse[setting] = own;
+      InputSimulator.executeCommand(own);
+    }
   }
 
   void _runCommand(WebSocket ws, String command) {
@@ -935,6 +974,12 @@ class WebSocketServer {
       // that came first left the phone on "playing" after a pause until the
       // next poll round (3-4 s).
       triggerSlideStateUpdate(const Duration(milliseconds: 1500));
+    } else if (command == RemoteCommands.blackScreen || command == RemoteCommands.whiteScreen) {
+      // The overlay's ink goes and comes back with the program's own black or
+      // white screen, which only the state tells: the next poll is up to 2 s
+      // away. Twice, as above.
+      triggerSlideStateUpdate(const Duration(milliseconds: 300));
+      triggerSlideStateUpdate(const Duration(milliseconds: 1000));
     } else if (command == RemoteCommands.refreshState) {
       triggerSlideStateUpdate();
       if (_stateBroadcaster.lastBroadcastVolume >= 0) {
@@ -971,10 +1016,16 @@ class WebSocketServer {
       _leftButtonHeld.clear();
       InputSimulator.executeCommand(RemoteCommands.leftUp);
     }
+    // Nobody is left to clear what the overlay shows: the ink, a spotlight,
+    // a black screen. The sockets below are closed without _cleanupClient.
+    InputSimulator.phonesGone();
     _pendingAuth.clear();
     _invalidMessageCount.clear();
     _commandWindows.clear();
+    _moveWindows.clear();
     _keepInk.clear();
+    _lasers.clear();
+    _laserInUse.clear();
     _gestureOwner = null;
     _gestureBlocked.clear();
     _previewer.reset();

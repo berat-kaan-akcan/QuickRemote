@@ -39,6 +39,9 @@ object WearRelay {
     /** The PC's overlay draws the laser, so it works without a slideshow too. */
     const val KEY_LASER_ANYWHERE = "laserAnywhere"
 
+    /** The PC's overlay covers its screen black or white without a slideshow too. */
+    const val KEY_BLANK_ANYWHERE = "blankAnywhere"
+
     /** A PDF viewer or browser is in front and no show runs: Start puts it in full screen. */
     const val KEY_VIEWER = "viewer"
     const val KEY_CURRENT = "current"
@@ -102,6 +105,7 @@ object WearRelay {
                         pc = call.argument<String>(KEY_PC) ?: "",
                         running = call.argument<Boolean>(KEY_RUNNING) ?: false,
                         laserAnywhere = call.argument<Boolean>(KEY_LASER_ANYWHERE) ?: false,
+                        blankAnywhere = call.argument<Boolean>(KEY_BLANK_ANYWHERE) ?: false,
                         viewer = call.argument<Boolean>(KEY_VIEWER) ?: false,
                         current = call.argument<Int>(KEY_CURRENT) ?: 0,
                         total = call.argument<Int>(KEY_TOTAL) ?: 0,
@@ -184,7 +188,12 @@ object WearRelay {
                 return@post
             }
             when (path) {
-                PATH_HELLO -> dart.invokeMethod("hello", null)
+                PATH_HELLO -> {
+                    // Also comes when the phone is in reach again: Bluetooth
+                    // that was off took the laser's socket with it.
+                    WearDirect.start(app)
+                    dart.invokeMethod("hello", null)
+                }
                 PATH_COMMAND -> dart.invokeMethod("command", String(data, Charsets.UTF_8))
                 PATH_DURATION -> String(data, Charsets.UTF_8).toIntOrNull()?.let { dart.invokeMethod("duration", it) }
                 PATH_MOVE -> if (data.size == 8) {
@@ -200,7 +209,7 @@ object WearRelay {
         main.post { channel?.invokeMethod("move", listOf(dx, dy)) }
     }
 
-    private fun putClosed(context: Context) = putState(context, LINK_CLOSED, MODE_WIFI, "", false, false, false, 0, 0, POINTER_LASER, null, Clock())
+    private fun putClosed(context: Context) = putState(context, LINK_CLOSED, MODE_WIFI, "", false, false, false, false, 0, 0, POINTER_LASER, null, Clock())
 
     private fun putState(
         context: Context,
@@ -209,6 +218,7 @@ object WearRelay {
         pc: String,
         running: Boolean,
         laserAnywhere: Boolean,
+        blankAnywhere: Boolean,
         viewer: Boolean,
         current: Int,
         total: Int,
@@ -222,6 +232,7 @@ object WearRelay {
             dataMap.putString(KEY_PC, pc)
             dataMap.putBoolean(KEY_RUNNING, running)
             dataMap.putBoolean(KEY_LASER_ANYWHERE, laserAnywhere)
+            dataMap.putBoolean(KEY_BLANK_ANYWHERE, blankAnywhere)
             dataMap.putBoolean(KEY_VIEWER, viewer)
             dataMap.putInt(KEY_CURRENT, current)
             dataMap.putInt(KEY_TOTAL, total)

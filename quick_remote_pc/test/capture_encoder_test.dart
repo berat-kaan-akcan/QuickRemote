@@ -110,7 +110,7 @@ void main() {
   group('ink', () {
     test('a pen stroke is drawn in its colour, opaque', () {
       final capture = solid(640, 360, 0xFFFFFF).withInk([
-        (highlighter: false, rgb: 0xFF0000, points: [(0.1, 0.5), (0.9, 0.5)]),
+        (highlighter: false, rgb: 0xFF0000, width: 1, points: [(0.1, 0.5), (0.9, 0.5)]),
       ]);
       final encoded = CaptureEncoder.encodeNow(capture)!;
       final picture = decode(encoded);
@@ -133,6 +133,7 @@ void main() {
           (
             highlighter: true,
             rgb: 0x0000FF,
+            width: 1,
             points: [(0.2, 0.5), (0.8, 0.5), (0.5, 0.2), (0.5, 0.8)],
           ),
         ]);
@@ -143,9 +144,21 @@ void main() {
       },
     );
 
+    test('a wide pen covers more', () {
+      int covered(double width) {
+        final capture = solid(1280, 720, 0xFFFFFF).withInk([
+          (highlighter: false, rgb: 0x000000, width: width, points: [(0.1, 0.5), (0.9, 0.5)]),
+        ]);
+        final picture = decode(CaptureEncoder.encodeNow(capture)!);
+        return [for (var y = 0; y < 720; y++) picture.getPixel(640, y).r.toInt()].where((r) => r < 128).length;
+      }
+
+      expect(covered(2), greaterThan(covered(1)));
+    });
+
     test('a tap is a dot', () {
       final capture = solid(640, 360, 0xFFFFFF).withInk([
-        (highlighter: false, rgb: 0x000000, points: [(0.5, 0.5)]),
+        (highlighter: false, rgb: 0x000000, width: 1, points: [(0.5, 0.5)]),
       ]);
       expect(
         decode(CaptureEncoder.encodeNow(capture)!).getPixel(320, 180).r.toInt(),

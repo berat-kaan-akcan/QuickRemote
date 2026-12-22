@@ -15,6 +15,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.RequiresApi
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.Executor
@@ -23,8 +24,10 @@ import java.util.concurrent.Executor
  * BluetoothHidService — registers the Android phone as a Bluetooth Classic HID device
  * (keyboard + mouse + consumer control). Bridges to Flutter via MethodChannel in MainActivity.
  *
- * Requires API 28+ (Android 9).
+ * Requires API 28+ (Android 9): on an older phone the class cannot even be
+ * loaded (BluetoothHidDevice is missing there), so nobody may create it.
  */
+@RequiresApi(Build.VERSION_CODES.P)
 @SuppressLint("MissingPermission")
 class BluetoothHidService(private val context: Context) {
 
@@ -223,7 +226,6 @@ class BluetoothHidService(private val context: Context) {
 
     /** Returns true if BluetoothHidDevice profile is available on this device. */
     fun isSupported(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
         val mgr = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
             ?: return false
         return mgr.adapter != null

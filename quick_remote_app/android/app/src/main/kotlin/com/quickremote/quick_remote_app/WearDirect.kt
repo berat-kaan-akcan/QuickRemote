@@ -38,8 +38,12 @@ object WearDirect {
     @Volatile
     private var client: BluetoothSocket? = null
 
-    /** Starts listening. Does nothing without Bluetooth or its permission. */
+    /**
+     * Starts listening, unless it does already. Does nothing without
+     * Bluetooth or its permission.
+     */
     @SuppressLint("MissingPermission")
+    @Synchronized
     fun start(context: Context) {
         if (server != null) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -59,6 +63,7 @@ object WearDirect {
         Thread({ accept(listening) }, "QuickRemoteWearDirect").start()
     }
 
+    @Synchronized
     fun stop() {
         close(server)
         server = null
@@ -78,6 +83,11 @@ object WearDirect {
             serve(socket)
             close(socket)
         }
+        // Bluetooth was switched off: the next start listens again.
+        synchronized(this) {
+            if (server === listening) server = null
+        }
+        close(listening)
     }
 
     private fun serve(socket: BluetoothSocket) {

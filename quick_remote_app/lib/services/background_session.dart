@@ -1,37 +1,35 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_background/flutter_background.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 /// Keeps the app running while the phone is locked or the app is in the
-/// background (an Android foreground service holding a wake lock), but only
-/// while a remote screen or the Bluetooth connect screen is open (Android
-/// drops the Bluetooth keyboard registration of a background app without
-/// one). Enabled at launch, it would hold the locks and show its notification
-/// for as long as the app runs, connected or not.
+/// background (SessionService.kt: an Android foreground service holding a
+/// wake lock), but only while a remote screen or the Bluetooth connect screen
+/// is open (Android drops the Bluetooth keyboard registration of a background
+/// app without one). Enabled at launch, it would hold the lock and show its
+/// notification for as long as the app runs, connected or not.
+///
+/// Needs no battery optimization exemption: a foreground service is enough
+/// (Google Play allows that exemption only for a few kinds of apps).
 ///
 /// Every [acquire] must be paired with one [release].
 class BackgroundSession {
   BackgroundSession._();
 
+  static const _channel = MethodChannel('com.quickremote.quick_remote_app/session');
+
   /// The notification's text in the UI language, kept current by the app
-  /// (main.dart). The plugin reads it once, on the first remote screen.
+  /// (main.dart). Read when the service starts.
   static String notificationText = '';
 
-  static FlutterBackgroundAndroidConfig get _config => FlutterBackgroundAndroidConfig(
-    notificationTitle: 'QuickRemote',
-    notificationText: notificationText,
-    notificationImportance: AndroidNotificationImportance.normal,
-    notificationIcon: AndroidResource(name: 'ic_launcher', defType: 'mipmap'),
-  );
-
   static int _holders = 0;
+  static bool _running = false;
 
-  /// Result of the one initialization attempt per app run (null: not tried).
-  /// It asks for the notification permission and the battery optimization
-  /// exemption the plugin requires; a refusal is not asked again until restart.
-  static bool? _available;
+  /// The notification permission is asked once per app run (Android 13+;
+  /// without it the service runs, its notification is not shown).
+  static bool _askedNotification = false;
 
   static Future<void> _queue = Future.value();
 
@@ -46,7 +44,7 @@ class BackgroundSession {
     _sync();
   }
 
-  // Serialized, because screens open and close faster than the plugin answers.
+  // Serialized, because screens open and close faster than the platform answers.
   static Future<void> _sync() {
     if (!Platform.isAndroid) return Future.value();
     return _queue = _queue.then((_) => _apply()).catchError((Object e) {
@@ -56,27 +54,25 @@ class BackgroundSession {
 
   static Future<void> _apply() async {
     final wanted = _holders > 0;
-    if (wanted == FlutterBackground.isBackgroundExecutionEnabled) return;
+    if (wanted == _running) return;
     if (!wanted) {
-      await FlutterBackground.disableBackgroundExecution();
+      await _channel.invokeMethod<void>('stop');
+      _running = false;
       return;
     }
-
-    if (_available == null) {
-      _available = false; // one attempt per app run, even if it throws
+    if (!_askedNotification) {
+      _askedNotification = true;
       if (await Permission.notification.isDenied) {
         await Permission.notification.request();
       }
-      _available = await FlutterBackground.initialize(androidConfig: _config);
     }
-    if (_available != true) {
-      debugPrint('Background execution unavailable: battery optimization exemption not granted');
-      return;
-    }
-    // The screen may have closed while the permission dialogs were open.
+    // The screen may have closed while the permission dialog was open.
     if (_holders == 0) return;
-    if (!await FlutterBackground.enableBackgroundExecution()) {
-      debugPrint('Background execution could not be enabled');
-    }
+    final started = await _channel.invokeMethod<bool>('start', {
+      'title': 'QuickRemote',
+      'text': notificationText,
+    });
+    _running = started == true;
+    if (!_running) debugPrint('Background execution could not be enabled');
   }
 }

@@ -16,7 +16,12 @@ try {
         $presentation = $ppt.SlideShowWindows.Item(1).Presentation
         $current = $view.CurrentShowPosition
         $total = $presentation.Slides.Count
-        
+        # A show being closed (WPS 12.1) still has its window for a moment
+        # but reads 0 of 0: the phones showed "0 / 0" before "not running".
+        # Skipped: the next round sees no show. (No 'return': the runner
+        # writes scripts to PowerShell's stdin.)
+        $closing = $total -lt 1 -or $current -lt 1
+
         $atEnd = $false
         if ($current -gt $total) {
             $atEnd = $true
@@ -33,7 +38,7 @@ try {
         $hasMedia = $false
         $isMediaPlaying = $null
 
-        if (-not $atEnd) {
+        if (-not $atEnd -and -not $closing) {
             $slide = $presentation.Slides.Item($current)
             if ($slide.HasNotesPage) {
                 $shapes = $slide.NotesPage.Shapes
@@ -93,7 +98,11 @@ try {
             isBlackScreen = $isBlackScreen
             presenter = $qrPresenter
         }
-        $data | ConvertTo-Json -Compress
+        if ($closing) {
+            Write-Output "SHOW_CLOSING"
+        } else {
+            $data | ConvertTo-Json -Compress
+        }
     } else {
         Write-Output "POWERPOINT_NOT_RUNNING"
     }
@@ -107,6 +116,8 @@ try {
         PresenterCom.active = null;
         return {'error': 'POWERPOINT_NOT_RUNNING'};
       }
+      // A show between running and gone: this round tells nothing.
+      if (output.trim() == 'SHOW_CLOSING') return null;
       if (output.isNotEmpty && output.startsWith('{')) {
         final state = jsonDecode(output) as Map<String, dynamic>;
         PresenterCom.active = state['presenter'] as String?;

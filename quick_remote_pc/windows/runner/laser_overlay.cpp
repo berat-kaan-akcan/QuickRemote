@@ -23,10 +23,6 @@ namespace {
 
 constexpr wchar_t kWindowClass[] = L"QuickRemoteLaserOverlay";
 
-// AppColors.laser (#FF6A3D).
-constexpr double kLaserR = 1.0;
-constexpr double kLaserG = 0x6A / 255.0;
-constexpr double kLaserB = 0x3D / 255.0;
 
 // See-through like a highlighter on paper (as on Linux).
 constexpr BYTE kHighlighterAlpha = 115;
@@ -168,7 +164,10 @@ void LaserOverlay::HandleMethodCall(const flutter::MethodCall<flutter::Encodable
     const auto at = point();
     const auto rgb = args == nullptr ? std::nullopt : NumberArg(*args, "rgb");
     if (at && rgb) {
-      InkBegin(BoolArg(*args, "highlighter"), static_cast<uint32_t>(*rgb), ToScreen(at->first, at->second));
+      // "width" multiplies the usual width; a call from before it has none.
+      const auto width = NumberArg(*args, "width");
+      InkBegin(BoolArg(*args, "highlighter"), static_cast<uint32_t>(*rgb), ToScreen(at->first, at->second),
+               width ? std::clamp(*width, 0.25, 4.0) : 1.0);
     }
   } else if (method == "inkTo") {
     if (const auto at = point()) InkTo(ToScreen(at->first, at->second));
@@ -180,6 +179,10 @@ void LaserOverlay::HandleMethodCall(const flutter::MethodCall<flutter::Encodable
     SetSpotlight(args != nullptr && BoolArg(*args, "on"));
   } else if (method == "zoom") {
     SetZoom(args != nullptr && BoolArg(*args, "on"));
+  } else if (method == "laserStyle") {
+    const auto rgb = args == nullptr ? std::nullopt : NumberArg(*args, "rgb");
+    const auto scale = args == nullptr ? std::nullopt : NumberArg(*args, "scale");
+    if (rgb && scale) SetLaserStyle(static_cast<uint32_t>(*rgb), std::clamp(*scale, 0.5, 3.0));
   } else if (method == "blank") {
     const auto rgb = args == nullptr ? std::nullopt : NumberArg(*args, "rgb");
     SetBlank(rgb.has_value(), rgb ? static_cast<uint32_t>(*rgb) : 0);
@@ -455,11 +458,11 @@ void LaserOverlay::RedrawShade(RECT dirty) {
   }
 }
 
-void LaserOverlay::InkBegin(bool highlighter, uint32_t rgb, POINT at) {
+void LaserOverlay::InkBegin(bool highlighter, uint32_t rgb, POINT at, double scale) {
   const double height = static_cast<double>(monitor_.bottom - monitor_.top);
-  // About 4 and 22 px at 1080p, as on Linux.
-  const float width =
-      static_cast<float>(highlighter ? std::max(10.0, height * 0.02) : std::max(2.0, height * 0.0035));
+  // About 4 and 22 px at 1080p, as on Linux, times [scale].
+  const float width = static_cast<float>(
+      (highlighter ? std::max(10.0, height * 0.02) : std::max(2.0, height * 0.0035)) * scale);
   strokes_.push_back(Stroke{highlighter, rgb & 0xFFFFFF, width, {at}});
   stroking_ = true;
   const LONG pad = static_cast<LONG>(std::ceil(width / 2)) + 2;
@@ -585,10 +588,20 @@ void LaserOverlay::Free(Layer& layer) {
   layer.height = 0;
 }
 
+void LaserOverlay::SetLaserStyle(uint32_t rgb, double scale) {
+  laser_r_ = ((rgb >> 16) & 0xFF) / 255.0;
+  laser_g_ = ((rgb >> 8) & 0xFF) / 255.0;
+  laser_b_ = (rgb & 0xFF) / 255.0;
+  laser_scale_ = scale;
+  // Before "area" there is no dot yet; "area" renders it with these.
+  if (dot_.dc != nullptr) RenderDot();
+}
+
 void LaserOverlay::RenderDot() {
   const double height = static_cast<double>(monitor_.bottom - monitor_.top);
-  // About 1 % of the screen's height: 11 px at 1080p, as on Linux.
-  radius_ = std::max(6.0, height / 100.0);
+  // About 1 % of the screen's height: 11 px at 1080p, as on Linux, times
+  // the laser style's scale.
+  radius_ = std::max(6.0, height / 100.0) * laser_scale_;
   const double glow = radius_ * 2.6;
   const int size = static_cast<int>(std::ceil(glow * 2)) + 4;
   if (dot_.visible) {
@@ -608,13 +621,13 @@ void LaserOverlay::RenderDot() {
       if (d <= radius_ * 0.4) {
         // White over the laser at 85 %.
         const double w = 0.85;
-        pixel = Premultiplied(w + (1 - w) * kLaserR, w + (1 - w) * kLaserG, w + (1 - w) * kLaserB, 1);
+        pixel = Premultiplied(w + (1 - w) * laser_r_, w + (1 - w) * laser_g_, w + (1 - w) * laser_b_, 1);
       } else if (d <= radius_) {
-        pixel = Premultiplied(kLaserR, kLaserG, kLaserB, std::min(1.0, radius_ - d + 0.5));
+        pixel = Premultiplied(laser_r_, laser_g_, laser_b_, std::min(1.0, radius_ - d + 0.5));
       } else if (d <= glow) {
         const double from = radius_ * 0.6;
         const double t = (d - from) / (glow - from);
-        pixel = Premultiplied(kLaserR, kLaserG, kLaserB, 0.55 * (1 - t));
+        pixel = Premultiplied(laser_r_, laser_g_, laser_b_, 0.55 * (1 - t));
       }
       dot_.bits[row * size + column] = pixel;
     }

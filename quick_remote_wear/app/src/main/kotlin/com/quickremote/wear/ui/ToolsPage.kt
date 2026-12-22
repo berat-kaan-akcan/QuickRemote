@@ -71,7 +71,7 @@ private enum class Tool(val angle: Float) { LASER(-90f), WHITE(0f), END(90f), BL
  * ticks) so that it is never pressed by accident.
  *
  * [pointer] names the laser's quarter. While no slideshow runs the computer
- * ignores the black and white screens ([showTools] false) and, unless it
+ * ignores the black and white screens ([canBlank] false) and, unless it
  * draws the laser itself, the laser ([canPoint] false): their quarters are
  * faded and call [onUnavailable] instead.
  */
@@ -81,7 +81,7 @@ fun ToolsPage(
     onPress: (RemoteAction) -> Unit,
     onLaser: () -> Unit,
     pointer: Pointer,
-    showTools: Boolean,
+    canBlank: Boolean,
     canPoint: Boolean,
     onUnavailable: () -> Unit,
 ) {
@@ -89,7 +89,7 @@ fun ToolsPage(
     val haptics = rememberHaptics()
     val press by rememberUpdatedState(onPress)
     val laser by rememberUpdatedState(onLaser)
-    val usable by rememberUpdatedState(showTools)
+    val usable by rememberUpdatedState(canBlank)
     val pointable by rememberUpdatedState(canPoint)
     val unavailable by rememberUpdatedState(onUnavailable)
     val scope = rememberCoroutineScope()
@@ -127,7 +127,7 @@ fun ToolsPage(
                             },
                         )
                         customActions = (if (canPoint) listOf(laserAction) else emptyList()) +
-                            (if (showTools) showOnly else emptyList()) +
+                            (if (canBlank) showOnly else emptyList()) +
                             CustomAccessibilityAction(endLabel) { press(RemoteAction.END); true }
                     }
                     .pointerInput(Unit) {
@@ -200,7 +200,7 @@ fun ToolsPage(
                         alpha = when (tool) {
                             Tool.END -> 1f
                             Tool.LASER -> if (canPoint) 1f else DISABLED_ALPHA
-                            else -> if (showTools) 1f else DISABLED_ALPHA
+                            else -> if (canBlank) 1f else DISABLED_ALPHA
                         },
                     )
                     if (pressed == tool) {
@@ -238,7 +238,7 @@ fun ToolsPage(
             }
 
             val mid = screen * LABEL_RADIUS
-            val faded = !showTools
+            val faded = !canBlank
             ToolLabel(Tool.LASER, mid, !canPoint) {
                 Canvas(Modifier.size(screen * 0.11f)) {
                     drawLaserDot(center, size.minDimension / 2, palette.laser)

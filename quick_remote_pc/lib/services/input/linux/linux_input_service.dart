@@ -356,6 +356,11 @@ class LinuxInputService implements InputService {
           caps = {};
         }
     }
+    // A PDF viewer or browser in full screen: END leaves it (the phone
+    // offers "Exit full screen" for it).
+    if (_showBy == null && window != null && window.fullscreen && FrontWindow.isViewer(front)) {
+      caps.add(RemoteCaps.fullScreen);
+    }
     if (_wpsRpc && WpsTakeOver.userWindows(_clientWindows(), _wpsRpcPid).isNotEmpty) {
       caps.add(RemoteCaps.takeOver);
     }
@@ -649,6 +654,15 @@ class LinuxInputService implements InputService {
       _keys(_evdev(toggled.$2));
       return;
     }
+    // A browser put in full screen by the user (F11), not by START: its
+    // Esc does not leave it, its own key does (the phone's "Exit full
+    // screen" sends END then).
+    final front = _frontWindow();
+    final viewer = front == null ? null : _viewerOf(front);
+    if (_showBy == null && viewer?.end != null && front!.fullscreen) {
+      _keys(_evdev(viewer!.end!));
+      return;
+    }
     await _showOrKeys('end', fallbackKeys: [Evdev.keyEsc]);
   }
 
@@ -673,6 +687,16 @@ class LinuxInputService implements InputService {
     _penColor = bgrColor;
     return _showOnly('penColor', args: {'rgb': _rgb(bgrColor)}, wpsArgs: {'bgr': bgrColor});
   }
+
+  // The program's pen has no width the phone can set, its laser no style
+  // (OverlayInputService draws them where it can).
+  @override
+  void setPenWidth(int level) {}
+  @override
+  void setLaserStyle(int bgrColor, int size) {}
+
+  @override
+  void setLaserTrail(bool on) {}
 
   @override
   Future<void> setHighlighterColor(int bgrColor) async {

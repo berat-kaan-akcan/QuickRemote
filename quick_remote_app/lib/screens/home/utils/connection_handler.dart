@@ -61,6 +61,8 @@ class ConnectionHandler {
 
     if (connResult.success) {
       return ConnectAttemptResult(success: true);
+    } else if (connResult.cancelled) {
+      return ConnectAttemptResult(success: false, wasCancelled: true);
     } else {
       return ConnectAttemptResult(
         success: false,

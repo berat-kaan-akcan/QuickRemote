@@ -5,9 +5,14 @@
 #   quickremote-pc-<v>-linux-x64.tar.gz        the Flutter bundle
 #   quickremote-pc-<v>-linux-x64-noupdate.tar.gz  the same, UPDATE_CHECK=false (AUR)
 #   quickremote-pc_<v>_amd64.deb               install-tested in debian:12 and ubuntu:22.04
-#   QuickRemote-<v>-android.apk, QuickRemote-<v>-wear-os.apk
-#                                              only when the signing secrets exist
 #   SHA256SUMS.txt
+#
+# The phone and watch apps are not on the release: Google Play is their only
+# source. Play signs them with its own key (Play App Signing), so an APK
+# signed here could not update a Play install, nor talk to a watch app from
+# Play (the Wearable Data Layer wants the same signer). With the signing
+# secrets the run builds both App Bundles for the Play upload instead
+# (workflow artifact android-bundles) and checks their 16 KB page alignment.
 #
 # The version comes from the tag alone: --build-name, --dart-define=APP_VERSION
 # (lib/app_version.dart, read by the update check), the installer and the
@@ -18,7 +23,7 @@
 # it is given but creates no release.
 #
 # Signing secrets (Settings > Secrets and variables > Actions), all optional;
-# without ANDROID_KEYSTORE_BASE64 the APKs are skipped:
+# without ANDROID_KEYSTORE_BASE64 the App Bundles are skipped:
 #   ANDROID_KEYSTORE_BASE64   base64 -w0 upload-keystore.jks
 #   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 name: Release
@@ -296,7 +301,7 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::ANDROID_KEYSTORE_BASE64 is not set: no APKs in this release."
+            echo "::notice::ANDROID_KEYSTORE_BASE64 is not set: no App Bundles built."
           fi
       - uses: actions/checkout@v4
         if: steps.key.outputs.present == 'true'
@@ -333,39 +338,42 @@ jobs:
             echo "keyAlias=$KEY_ALIAS"
             echo "keyPassword=$KEY_PASSWORD"
           } > quick_remote_app/android/key.properties
-      - name: Phone APK
+      - name: Phone App Bundle
         if: steps.key.outputs.present == 'true'
         working-directory: quick_remote_app
         run: |
           flutter config --jdk-dir "$JAVA_HOME"
           flutter pub get
-          flutter build apk --release --build-name "$VERSION" --build-number "$CODE" \
+          flutter build appbundle --release --build-name "$VERSION" --build-number "$CODE" \
             --dart-define=APP_VERSION="$VERSION"
-      - name: Watch APK
+      - name: Watch App Bundle
         if: steps.key.outputs.present == 'true'
         working-directory: quick_remote_wear
-        run: sh ./gradlew :app:assembleRelease -PphoneVersionCode="$CODE" -PappVersionName="$VERSION"
-      - name: Check signatures and collect
+        run: sh ./gradlew :app:bundleRelease -PphoneVersionCode="$CODE" -PappVersionName="$VERSION"
+      - name: Check signers, 16 KB pages and collect
         if: steps.key.outputs.present == 'true'
         run: |
-          apksigner=$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
-          phone=quick_remote_app/build/app/outputs/flutter-apk/app-release.apk
-          watch=quick_remote_wear/app/build/outputs/apk/release/app-release.apk
-          # The Wearable Data Layer joins only apps signed with the same key.
-          p=$("$apksigner" verify --print-certs "$phone" | grep 'SHA-256 digest')
-          w=$("$apksigner" verify --print-certs "$watch" | grep 'SHA-256 digest')
-          if [ "$p" != "$w" ]; then echo "::error::phone and watch APKs have different signers"; exit 1; fi
+          phone=quick_remote_app/build/app/outputs/bundle/release/app-release.aab
+          watch=quick_remote_wear/app/build/outputs/bundle/release/app-release.aab
+          # Both must be signed with the same upload key (one Play listing).
+          p=$(keytool -printcert -jarfile "$phone" | grep 'SHA256:')
+          w=$(keytool -printcert -jarfile "$watch" | grep 'SHA256:')
+          if [ -z "$p" ] || [ "$p" != "$w" ]; then echo "::error::phone and watch bundles have different signers"; exit 1; fi
+          # Google Play refuses native libraries not aligned to 16 KB pages.
+          sh quick_remote_app/tool/check_16kb.sh "$phone"
+          sh quick_remote_app/tool/check_16kb.sh "$watch"
           mkdir -p "$RUNNER_TEMP/dist"
-          cp "$phone" "$RUNNER_TEMP/dist/QuickRemote-$VERSION-android.apk"
-          cp "$watch" "$RUNNER_TEMP/dist/QuickRemote-$VERSION-wear-os.apk"
+          cp "$phone" "$RUNNER_TEMP/dist/QuickRemote-$VERSION-android.aab"
+          cp "$watch" "$RUNNER_TEMP/dist/QuickRemote-$VERSION-wear-os.aab"
       - name: Remove the signing key
         if: always() && steps.key.outputs.present == 'true'
         run: rm -f quick_remote_app/android/app/upload-keystore.jks quick_remote_app/android/key.properties
       - uses: actions/upload-artifact@v4
         if: steps.key.outputs.present == 'true'
         with:
-          name: android-apks
-          path: ${{ runner.temp }}/dist/*.apk
+          # For the Play Console upload; never attached to the release.
+          name: android-bundles
+          path: ${{ runner.temp }}/dist/*.aab
           if-no-files-found: error
 
   release:
@@ -388,7 +396,7 @@ jobs:
       - name: Collect
         run: |
           mkdir dist
-          for a in windows-installer linux-packages android-apks; do
+          for a in windows-installer linux-packages; do
             if [ -d "artifacts/$a" ]; then cp artifacts/"$a"/* dist/; fi
           done
           (cd dist && sha256sum -- * > SHA256SUMS.txt)

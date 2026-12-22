@@ -62,6 +62,19 @@ abstract class RemoteCaps {
   /// moves its presentation to the WPS the PC drives.
   static const takeOver = 'takeOver';
 
+  /// The PDF viewer or browser in front is in full screen (or a
+  /// presentation site shows): END leaves it. Older phones ignore it.
+  static const fullScreen = 'fullScreen';
+
+  /// The pen's width (SET_PEN_WIDTH) and the laser's color and size
+  /// (SET_LASER_STYLE): QuickRemote's overlay draws the pen or the laser.
+  static const penWidth = 'penWidth';
+  static const laserStyle = 'laserStyle';
+
+  /// The trail behind the laser's dot (SET_LASER_TRAIL): an overlay that can
+  /// draw one (Linux).
+  static const laserTrail = 'laserTrail';
+
   static const values = {
     laser,
     pen,
@@ -79,6 +92,10 @@ abstract class RemoteCaps {
     zoom,
     undo,
     takeOver,
+    fullScreen,
+    penWidth,
+    laserStyle,
+    laserTrail,
   };
 }
 

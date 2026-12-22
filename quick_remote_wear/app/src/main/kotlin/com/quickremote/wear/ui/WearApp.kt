@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.material3.AppScaffold
@@ -49,7 +50,9 @@ fun WearApp(phone: PhoneLink, ambient: Boolean) {
     // show (PresentingService) is a notification (asked from Android 13).
     val context = LocalContext.current
     var bluetoothAllowed by remember { mutableStateOf(phone.directPermitted) }
+    var asking by rememberSaveable { mutableStateOf(false) }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        asking = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             it[Manifest.permission.BLUETOOTH_CONNECT]?.let { granted -> bluetoothAllowed = granted }
         }
@@ -68,7 +71,10 @@ fun WearApp(phone: PhoneLink, ambient: Boolean) {
                 add(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        if (wanted.isNotEmpty()) permissions.launch(wanted.toTypedArray())
+        if (wanted.isNotEmpty()) {
+            asking = true
+            permissions.launch(wanted.toTypedArray())
+        }
     }
 
     // While the phone is connected to a computer the remote is an Ongoing
@@ -151,9 +157,18 @@ fun WearApp(phone: PhoneLink, ambient: Boolean) {
             }
         }
     }
+    // Refused notifications are no error, but then the watch face comes back
+    // instead of the remote, and nothing else would say why.
+    LaunchedEffect(active, asking) {
+        val allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        if (notificationTipDue(active, asking, allowed, Tips.seen(context, Tips.NO_NOTIFICATIONS))) {
+            Tips.markSeen(context, Tips.NO_NOTIFICATIONS)
+            notice = Notice(res.getString(R.string.notifications_off), TIP_MS)
+        }
+    }
     LaunchedEffect(notice) {
-        if (notice != null) {
-            delay(NOTICE_MS)
+        notice?.let {
+            delay(it.shownFor)
             notice = null
         }
     }
@@ -222,11 +237,14 @@ fun WearApp(phone: PhoneLink, ambient: Boolean) {
 }
 
 /** A new object for every message, so that the same text again starts its time anew. */
-class Notice(val text: String)
+class Notice(val text: String, val shownFor: Long = NOTICE_MS)
 
 /** The permissions are asked for once per start of the app. */
 private var askedForPermissions = false
 
 private const val NOTICE_MS = 4_000L
+
+/** A longer text, told once. */
+private const val TIP_MS = 8_000L
 
 

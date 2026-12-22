@@ -104,6 +104,36 @@ void main() {
       expect(run('VOLUME_SET:50;LOCK'), isEmpty);
     });
 
+    List<String> fresh(String command) {
+      service.calls.clear();
+      return run(command);
+    }
+
+    test('SET_PEN_WIDTH takes a level from 1 to 5', () {
+      expect(fresh('SET_PEN_WIDTH:1'), ['setPenWidth:1']);
+      expect(fresh('SET_PEN_WIDTH:5'), ['setPenWidth:5']);
+      expect(fresh('SET_PEN_WIDTH:0'), isEmpty);
+      expect(fresh('SET_PEN_WIDTH:6'), isEmpty);
+      expect(fresh('SET_PEN_WIDTH:x'), isEmpty);
+    });
+
+    test('SET_LASER_TRAIL takes 0 or 1', () {
+      expect(fresh('SET_LASER_TRAIL:1'), ['setLaserTrail:true']);
+      expect(fresh('SET_LASER_TRAIL:0'), ['setLaserTrail:false']);
+      expect(fresh('SET_LASER_TRAIL:2'), isEmpty);
+      expect(fresh('SET_LASER_TRAIL:on'), isEmpty);
+    });
+
+    test('SET_LASER_STYLE takes a 24-bit color and a size from 1 to 3', () {
+      expect(fresh('SET_LASER_STYLE:255:1'), ['setLaserStyle:255:1']);
+      expect(fresh('SET_LASER_STYLE:16777215:3'), ['setLaserStyle:16777215:3']);
+      expect(fresh('SET_LASER_STYLE:16777216:2'), isEmpty);
+      expect(fresh('SET_LASER_STYLE:255:4'), isEmpty);
+      expect(fresh('SET_LASER_STYLE:255'), isEmpty);
+      expect(fresh('SET_LASER_STYLE:-1:2'), isEmpty);
+      expect(fresh('SET_LASER_STYLE:255:2:9'), isEmpty);
+    });
+
     test('SET_PEN_COLOR accepts 24-bit values only', () {
       expect(run('SET_PEN_COLOR:16777215'), ['setPenColor:16777215']);
       service.calls.clear();

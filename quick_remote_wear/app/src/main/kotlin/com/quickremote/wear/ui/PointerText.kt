@@ -49,6 +49,9 @@ object Tips {
     /** Next held for the laser. */
     const val HELD_LASER = "tip_held_laser"
 
+    /** Told that without notifications the remote does not come back by itself. */
+    const val NO_NOTIFICATIONS = "tip_no_notifications"
+
     fun seen(context: Context, tip: String): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(tip, false)
 
@@ -56,3 +59,11 @@ object Tips {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(tip, true) }
     }
 }
+
+/**
+ * Whether to say now that the remote will not come back by itself after the
+ * screen was off: its Ongoing Activity (PresentingService) is a notification,
+ * which the wearer has not [allowed]. Once, and only when a remote is in use.
+ */
+fun notificationTipDue(connected: Boolean, asking: Boolean, allowed: Boolean, seen: Boolean): Boolean =
+    connected && !asking && !allowed && !seen

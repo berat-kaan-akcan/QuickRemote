@@ -27,6 +27,13 @@ class WebSocketClient {
   static const int _maxReconnectAttempts = 10;
   static const Duration _reconnectDelay = Duration(seconds: 3);
 
+  /// Counts the attempts. A newer [connect] or a [disconnect] makes the one
+  /// before it stale: it opens nothing any more and changes no state.
+  int _attempt = 0;
+
+  /// Ends the wait of the attempt under way, so that it returns at once.
+  void Function()? _abandon;
+
   // Callbacks
   final void Function(AppConnectionState) onConnectionStateChanged;
   final void Function(Map<String, dynamic>) onMessage;
@@ -59,6 +66,26 @@ class WebSocketClient {
     }
   }
 
+  /// Makes the attempt under way stale and returns the new one's number.
+  int _supersede() {
+    _abandon?.call();
+    _abandon = null;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    return ++_attempt;
+  }
+
+  /// Takes the socket out before the first wait: a newer attempt may set its
+  /// own meanwhile.
+  Future<void> _closeChannel() async {
+    final subscription = _streamSubscription;
+    final channel = _channel;
+    _streamSubscription = null;
+    _channel = null;
+    await subscription?.cancel();
+    await channel?.sink.close();
+  }
+
   Future<ConnectionResult> connect(String host, int port, {String? pin, String? expectedFingerprint}) async {
     if (pin == null || pin.isEmpty) {
       return const ConnectionResult(
@@ -67,12 +94,10 @@ class WebSocketClient {
       );
     }
 
-    _reconnectTimer?.cancel();
-    _reconnectTimer = null;
-    await _streamSubscription?.cancel();
-    _streamSubscription = null;
-    await _channel?.sink.close();
-    _channel = null;
+    final attempt = _supersede();
+    bool stale() => attempt != _attempt;
+    await _closeChannel();
+    if (stale()) return const ConnectionResult.cancelled();
 
     _setState(_reconnectAttempts > 0
         ? AppConnectionState.reconnecting
@@ -90,6 +115,7 @@ class WebSocketClient {
       }
       final uri = Uri.parse('wss://$formattedHost:$port');
       final prefs = await SharedPreferences.getInstance();
+      if (stale()) return const ConnectionResult.cancelled();
       final key = 'cert_fingerprint_$host';
       // A fingerprint from the QR code comes straight from the PC screen, so it
       // takes precedence over whatever was pinned for this address before.
@@ -117,13 +143,22 @@ class WebSocketClient {
       };
 
       WebSocket ws;
+      _abandon = () => httpClient.close(force: true);
       try {
         ws = await WebSocket.connect(uri.toString(), customClient: httpClient).timeout(
           const Duration(seconds: 5),
           onTimeout: () => throw const SocketException('Connection timed out'),
         );
         ws.pingInterval = const Duration(seconds: 30);
-      } on HandshakeException catch (_) {
+      } catch (e) {
+        // Also ends an opening that only ran out of time here.
+        httpClient.close(force: true);
+        if (stale()) return const ConnectionResult.cancelled();
+        if (e is WebSocketException && e.httpStatusCode == HttpStatus.tooManyRequests) {
+          _setState(AppConnectionState.disconnected);
+          return const ConnectionResult(success: false, error: ConnectionError.rateLimited);
+        }
+        if (e is! HandshakeException) rethrow;
         if (isUnverified) {
           _setState(AppConnectionState.disconnected);
           return ConnectionResult(
@@ -150,25 +185,29 @@ class WebSocketClient {
           );
         }
         rethrow;
-      } on WebSocketException catch (e) {
-        if (e.httpStatusCode == HttpStatus.tooManyRequests) {
-          _setState(AppConnectionState.disconnected);
-          return const ConnectionResult(success: false, error: ConnectionError.rateLimited);
-        }
-        rethrow;
       }
 
-      _channel = IOWebSocketChannel(ws);
+      final name = await DeviceName.get();
+      if (stale()) {
+        // The PIN stays here.
+        unawaited(ws.close());
+        return const ConnectionResult.cancelled();
+      }
 
+      final channel = IOWebSocketChannel(ws);
+      _channel = channel;
       final authCompleter = Completer<ConnectionResult>();
       bool authResolved = false;
+      _abandon = () {
+        if (!authCompleter.isCompleted) authCompleter.complete(const ConnectionResult.cancelled());
+      };
 
-      final name = await DeviceName.get();
       // Older PCs read only "auth" and ignore the name.
-      _channel!.sink.add(jsonEncode({'auth': pin, 'name': ?name}));
+      channel.sink.add(jsonEncode({'auth': pin, 'name': ?name}));
 
-      _streamSubscription = _channel!.stream.listen(
+      _streamSubscription = channel.stream.listen(
         (data) {
+          if (stale()) return;
           try {
             if (data is List<int>) {
               final frame = SlideImageFrame.decode(data);
@@ -181,7 +220,7 @@ class WebSocketClient {
                 final rateLimited = message['reason'] == 'rate_limited';
                 debugPrint(rateLimited ? 'Auth refused: rate limited' : 'Auth failed: wrong PIN');
                 _setState(AppConnectionState.disconnected);
-                _channel?.sink.close();
+                channel.sink.close();
                 if (!authResolved) {
                   authResolved = true;
                   final error = rateLimited ? ConnectionError.rateLimited : ConnectionError.wrongPin;
@@ -214,6 +253,7 @@ class WebSocketClient {
           }
         },
         onDone: () {
+          if (stale()) return;
           final wasConnected = isConnected;
           debugPrint('WebSocket disconnected');
           if (ws.closeCode == closedByPc) {
@@ -235,6 +275,7 @@ class WebSocketClient {
           }
         },
         onError: (error) {
+          if (stale()) return;
           final wasConnected = isConnected;
           debugPrint('WebSocket error: $error');
           if (!authResolved) {
@@ -261,7 +302,7 @@ class WebSocketClient {
         onTimeout: () {
           debugPrint('Auth response timeout');
           _setState(AppConnectionState.disconnected);
-          _channel?.sink.close();
+          channel.sink.close();
           return const ConnectionResult(success: false, error: ConnectionError.authTimeout);
         },
       );
@@ -308,7 +349,7 @@ class WebSocketClient {
       if (isConnected) return;
       debugPrint('Attempting reconnect...');
       final result = await connect(_lastHost!, _lastPort!, pin: _lastPin);
-      if (!result.success && !isConnected) {
+      if (!result.success && !result.cancelled && !isConnected) {
         if (result.error == ConnectionError.pinEmpty ||
             result.error == ConnectionError.wrongPin ||
             result.error == ConnectionError.certMismatch ||
@@ -352,17 +393,15 @@ class WebSocketClient {
   void resetReconnectAttempts() => _reconnectAttempts = 0;
 
   Future<void> disconnect() async {
-    _reconnectTimer?.cancel();
-    _reconnectTimer = null;
+    _supersede();
     _reconnectAttempts = _maxReconnectAttempts;
     _lastHost = null;
     _lastPort = null;
     _lastPin = null;
-    await _streamSubscription?.cancel();
-    _streamSubscription = null;
-    await _channel?.sink.close();
-    _channel = null;
+    // Before the wait: a new connection may start during it.
+    final closing = _closeChannel();
     _setState(AppConnectionState.disconnected);
+    await closing;
   }
 
   void manualReconnect() {

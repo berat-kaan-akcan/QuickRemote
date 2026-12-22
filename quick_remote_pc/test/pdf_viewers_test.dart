@@ -57,6 +57,16 @@ void main() {
     expect(PdfViewers.windowsProgram('Chrome.exe', 'a.pdf'), 'chrome.exe');
   });
 
+  test('WPS\'s home page and its other documents are no presentation editor', () {
+    for (final title in ['WPS Office', ' wps office ', 'rapor.docx - WPS Office', 'Tablo.XLSX - WPS Office']) {
+      expect(PdfViewers.wpsFrameKind(title), FrontWindow.other, reason: title);
+    }
+    // A new presentation has no extension: only what is known not to be one is left out.
+    for (final title in ['', 'sunum.pptx - WPS Office', 'Sunu1 - WPS Office', 'WPS Office tan\u0131t\u0131m.dps - WPS Office', 'rapor.docx ozeti.pptx - WPS Office']) {
+      expect(PdfViewers.wpsFrameKind(title), FrontWindow.editor, reason: title);
+    }
+  });
+
   test('leaves programs whose F5 starts a show alone', () {
     for (final program in ['powerpnt.exe', 'wpp', 'soffice.bin', 'SumatraPDF.exe', 'evince']) {
       expect(PdfViewers.forProgram(program), isNull, reason: program);
