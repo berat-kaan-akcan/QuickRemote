@@ -255,8 +255,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pairingPaused =>
-      'Too many wrong PIN attempts. Pairing is paused for 1 minute and the PIN was replaced.';
+  String pairingPaused(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes',
+      one: '1 minute',
+    );
+    return 'Too many wrong PIN attempts. Pairing is paused for $_temp0 and the PIN was replaced.';
+  }
 
   @override
   String get showCode => 'Show code';

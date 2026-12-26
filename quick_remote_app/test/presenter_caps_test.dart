@@ -4,15 +4,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:quick_remote_app/l10n/app_localizations.dart';
 import 'package:quick_remote_app/models/draw_tool.dart';
+import 'package:quick_remote_app/models/overlay_style.dart';
 import 'package:quick_remote_app/providers/settings_provider.dart';
 import 'package:quick_remote_app/screens/remote/utils/show_info.dart';
 import 'package:quick_remote_app/screens/remote/views/main_controls_view.dart';
 import 'package:quick_remote_app/screens/remote/views/touchpad_view.dart';
 import 'package:quick_remote_app/screens/remote/widgets/draw_tool_bar.dart';
 import 'package:quick_remote_app/screens/remote/widgets/shared_buttons.dart';
+import 'package:quick_remote_app/screens/remote/widgets/touchpad_gesture_area.dart';
 import 'package:quick_remote_app/services/presentation_timer_controller.dart';
 import 'package:quick_remote_app/services/websocket_service.dart';
 import 'package:quick_remote_app/theme/app_theme.dart';
+import 'package:quick_remote_app/widgets/ui/ui.dart';
 import 'package:quick_remote_shared/quick_remote_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -35,16 +38,19 @@ class _Ws extends WebSocketService {
   @override
   void sendCommand(String command) => sent.add(command);
 
+  /// Settings, sent without the user's tap.
+  final List<String> settings = [];
+
   @override
-  void sendDirect(String command) {}
+  void sendDirect(String command) => settings.add(command);
 
   /// No show runs; [front] is in front (null: an older PC, no caps).
-  void noShow({String? front}) {
-    final caps = {'front': ?front, if (front != null) 'caps': <String>[]};
+  void noShow({String? front, List<String> caps = const []}) {
+    final fields = {'front': ?front, if (front != null) 'caps': caps};
     handleMessage({
       'type': 'STATUS',
       'state': 'POWERPOINT_NOT_RUNNING',
-      ...caps,
+      ...fields,
     });
     handleMessage({'type': 'SLIDE_STATE', 'data': null});
   }
@@ -184,6 +190,14 @@ void main() {
       expect(ws.sent, [RemoteCommands.start]);
     });
 
+    testWidgets('a viewer in full screen: the key leaves it', (tester) async {
+      final ws = _Ws()..noShow(front: FrontWindow.pdf, caps: [RemoteCaps.fullScreen]);
+      await pumpControls(tester, ws);
+      expect(find.text('Full screen'), findsNothing);
+      await tester.tap(find.text('Exit full screen'));
+      expect(ws.sent, [RemoteCommands.end]);
+    });
+
     testWidgets('a browser in front says so', (tester) async {
       final ws = _Ws()..noShow(front: FrontWindow.browser);
       await pumpControls(tester, ws);
@@ -256,7 +270,7 @@ void main() {
       final ws = _Ws()..show(caps: {RemoteCaps.laser, RemoteCaps.pen});
       await tester.pumpWidget(
         _app(
-          TouchpadView(ws: ws, timer: timer, inks: const {}, onInk: (_, _) {}),
+          TouchpadView(ws: ws, timer: timer, inks: const {}, onInk: (_, _) {}, overlayStyle: OverlayStyle()),
           ws,
         ),
       );
@@ -265,6 +279,160 @@ void main() {
       expect(bar.enabled, isTrue);
       expect(bar.available, {DrawTool.laser, DrawTool.pen});
       expect(bar.clearEnabled, isFalse);
+    });
+
+    Future<_Ws> pumpTouchpad(WidgetTester tester, Set<String> caps) async {
+      // The touchpad tab's body on a Galaxy S23 FE (393 x 851 dp less the
+      // status bar, the header and the tabs): the panels must fit.
+      tester.view.physicalSize = const Size(393, 690);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final ws = _Ws()..show(caps: caps);
+      await tester.pumpWidget(
+        _app(
+          TouchpadView(ws: ws, timer: timer, inks: const {}, onInk: (_, _) {}, overlayStyle: OverlayStyle()),
+          ws,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      return ws;
+    }
+
+    /// The pressable named [label] (the semantics tree merges labels).
+    Finder named(String label) => find.byWidgetPredicate((w) => w is Pressable && w.semanticLabel == label);
+
+    /// A key of the tool bar (the touchpad names the tool too).
+    Finder barKey(String label) => find.descendant(of: find.byType(DrawToolBar), matching: find.text(label));
+
+    testWidgets('the pen\'s width, where the PC draws it', (tester) async {
+      final ws = await pumpTouchpad(tester, {
+        RemoteCaps.laser,
+        RemoteCaps.pen,
+        RemoteCaps.colors,
+        RemoteCaps.penWidth,
+      });
+      await tester.tap(barKey('Pen'));
+      await tester.pump();
+      await tester.tap(barKey('Pen'));
+      // The panel slides open over two frames.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(named('Width 5'));
+      expect(ws.sent, contains(RemoteCommands.penWidth(5)));
+    });
+
+    testWidgets('no width row from a PC without it', (tester) async {
+      await pumpTouchpad(tester, {RemoteCaps.laser, RemoteCaps.pen, RemoteCaps.colors});
+      await tester.tap(barKey('Pen'));
+      await tester.pump();
+      await tester.tap(barKey('Pen'));
+      // The panel slides open over two frames.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Pen Color'), findsOneWidget);
+      expect(named('Width 5'), findsNothing);
+    });
+
+    testWidgets('the laser\'s size and color, where the PC draws it', (tester) async {
+      final ws = await pumpTouchpad(tester, {
+        RemoteCaps.laser,
+        RemoteCaps.spotlight,
+        RemoteCaps.laserStyle,
+      });
+      // The laser is the active tool: a tap opens its options.
+      await tester.tap(barKey('Laser'));
+      // The panel slides open over two frames.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(named('Large'));
+      await tester.pump();
+      await tester.tap(named('Green'));
+      expect(ws.sent, [
+        RemoteCommands.laserStyle(0x3D6AFF, 3),
+        RemoteCommands.laserStyle(65280, 3),
+      ]);
+    });
+
+    testWidgets('the laser\'s trail, where the PC draws one', (tester) async {
+      final ws = await pumpTouchpad(tester, {
+        RemoteCaps.laser,
+        RemoteCaps.spotlight,
+        RemoteCaps.laserStyle,
+        RemoteCaps.laserTrail,
+      });
+      await tester.tap(barKey('Laser'));
+      // The panel slides open over two frames.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(named('Trail'));
+      await tester.pump();
+      expect(tester.widget<Pressable>(named('Trail')).selected, isTrue);
+      await tester.tap(named('Trail'));
+      expect(ws.sent, [RemoteCommands.laserTrail(true), RemoteCommands.laserTrail(false)]);
+    });
+
+    testWidgets('no trail key from a PC without it', (tester) async {
+      await pumpTouchpad(tester, {RemoteCaps.laser, RemoteCaps.spotlight, RemoteCaps.laserStyle});
+      await tester.tap(barKey('Laser'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(named('Large'), findsOneWidget);
+      expect(named('Trail'), findsNothing);
+    });
+
+    test('the picked trail goes to the PC again after a reconnect', () {
+      final ws = _Ws()..overlayStyle.laserTrail = true;
+      ws.sendSettings();
+      ws.settings.clear();
+      ws.show(caps: {RemoteCaps.laser, RemoteCaps.laserStyle, RemoteCaps.laserTrail});
+      expect(ws.settings, [RemoteCommands.laserTrail(true)]);
+    });
+
+    testWidgets('without a laser a single touch draws with the picked tool', (tester) async {
+      final ws = await pumpTouchpad(tester, {RemoteCaps.pen, RemoteCaps.eraser});
+      // The hint names what a touch does.
+      expect(find.textContaining('Laser'), findsOneWidget, reason: 'only the faded key in the bar');
+      final touch = await tester.startGesture(tester.getCenter(find.byType(TouchpadGestureArea)));
+      await tester.pump(const Duration(milliseconds: 200));
+      await touch.up();
+      await tester.pump(const Duration(seconds: 2));
+      expect(ws.sent, [
+        RemoteCommands.modePen,
+        RemoteCommands.leftDown,
+        RemoteCommands.leftUp,
+        RemoteCommands.modeArrow,
+      ]);
+    });
+
+    // The PC forgets both when the last phone leaves, also when only the
+    // link dropped: the remote would show a width the PC no longer draws.
+    test('the picked width and laser style go to the PC again after a reconnect', () {
+      final ws = _Ws();
+      ws.overlayStyle
+        ..penWidth = 5
+        ..laserBgr = 65280
+        ..laserSize = 3;
+      ws.sendSettings();
+      ws.settings.clear();
+      ws.show(caps: {RemoteCaps.laser, RemoteCaps.penWidth, RemoteCaps.laserStyle});
+      ws.show(caps: {RemoteCaps.laser, RemoteCaps.penWidth, RemoteCaps.laserStyle});
+      expect(ws.settings, [RemoteCommands.penWidth(5), RemoteCommands.laserStyle(65280, 3)]);
+      ws.sendSettings();
+      ws.settings.clear();
+      ws.show(caps: {RemoteCaps.laser, RemoteCaps.penWidth, RemoteCaps.laserStyle});
+      expect(ws.settings, hasLength(2), reason: 'after every connect');
+    });
+
+    test('a style the PC does not draw, or the usual one, is not sent', () {
+      final picked = _Ws()..overlayStyle.penWidth = 5;
+      picked.sendSettings();
+      picked.settings.clear();
+      picked.show(caps: {RemoteCaps.laser});
+      expect(picked.settings, isEmpty);
+      final usual = _Ws()..sendSettings();
+      usual.settings.clear();
+      usual.show(caps: {RemoteCaps.penWidth, RemoteCaps.laserStyle});
+      expect(usual.settings, isEmpty);
     });
 
     testWidgets('a faded tool and a faded Clear ignore taps', (tester) async {

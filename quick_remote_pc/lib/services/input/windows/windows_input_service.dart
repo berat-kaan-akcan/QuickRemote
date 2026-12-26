@@ -70,6 +70,14 @@ class WindowsInputService implements InputService {
           ? const {RemoteCaps.goto}
           : const <String>{},
     };
+    // A PDF viewer or browser covering its monitor: END leaves its full
+    // screen (the phone offers "Exit full screen"). Not tried on Windows yet.
+    if (PresenterCom.active == null && FrontWindow.isViewer(front)) {
+      final hwnd = GetForegroundWindow();
+      if (!hwnd.isNull && WindowCapture.coversMonitor(hwnd)) {
+        return PresenterCaps(front: front, caps: {...caps, RemoteCaps.fullScreen}, site: site);
+      }
+    }
     return PresenterCaps(front: front, caps: caps, site: site);
   }
 
@@ -153,6 +161,16 @@ class WindowsInputService implements InputService {
     _penColor = bgrColor;
     return PptController.setPointerColor(bgrColor);
   }
+
+  // The program's pen has no width the phone can set, its laser no style
+  // (OverlayInputService draws them where it can).
+  @override
+  void setPenWidth(int level) {}
+  @override
+  void setLaserStyle(int bgrColor, int size) {}
+
+  @override
+  void setLaserTrail(bool on) {}
 
   @override
   Future<void> setHighlighterColor(int bgrColor) async {

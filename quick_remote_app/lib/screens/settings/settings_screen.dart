@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../app_version.dart';
 import '../../l10n/app_language.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/problem_report.dart';
@@ -167,6 +168,29 @@ class SettingsScreen extends StatelessWidget {
                             alignTop: true,
                             onTap: () => _reportProblem(context, settings),
                           ),
+                          SettingsRow(
+                            icon: Icons.privacy_tip_outlined,
+                            iconColor: p.success,
+                            title: l10n.settingsPrivacyTitle,
+                            subtitle: l10n.settingsPrivacySubtitle,
+                            alignTop: true,
+                            onTap: () => _openPrivacy(context),
+                          ),
+                          SettingsRow(
+                            icon: Icons.article_outlined,
+                            iconColor: p.textSecondary,
+                            title: l10n.settingsLicensesTitle,
+                            subtitle: l10n.settingsLicensesSubtitle,
+                            onTap: () => showLicensePage(
+                              context: context,
+                              applicationName: 'QuickRemote',
+                              applicationVersion: appVersion,
+                              applicationIcon: const Padding(
+                                padding: EdgeInsets.all(AppSpace.sm),
+                                child: BrandTile(size: 48, shadow: false),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -222,6 +246,15 @@ class SettingsScreen extends StatelessWidget {
           ? context.l10n.logShareEmpty
           : context.l10n.logShareFailed,
       type: shared == null ? SnackbarType.info : SnackbarType.error,
+    );
+  }
+
+  static Future<void> _openPrivacy(BuildContext context) async {
+    if (await ProblemReport.openPrivacyPolicy() || !context.mounted) return;
+    AppSnackbar.show(
+      context,
+      message: context.l10n.issueOpenFailed,
+      type: SnackbarType.error,
     );
   }
 

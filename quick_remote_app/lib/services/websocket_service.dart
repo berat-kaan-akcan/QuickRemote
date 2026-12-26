@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:quick_remote_shared/quick_remote_shared.dart';
 
+import '../app_version.dart';
+import '../models/overlay_style.dart';
 import '../models/presentation_analytics.dart';
 import 'websocket/websocket_client.dart';
 import 'websocket/presentation_state.dart';
@@ -74,6 +76,12 @@ class ConnectionResult {
       newFingerprint = null,
       mismatchHost = null;
 
+  /// Given up for a [WebSocketService.disconnect] or a newer connection:
+  /// nothing failed.
+  const ConnectionResult.cancelled() : this(success: false);
+
+  bool get cancelled => !success && error == ConnectionError.none;
+
   ConnectionFailure get failure => ConnectionFailure(error, detail);
 }
 
@@ -91,6 +99,13 @@ class WebSocketService extends ChangeNotifier {
   bool _keepInkOnSlideChange = false;
   // Slide pictures, also sent after every connect.
   bool _slidePreview = true;
+
+  /// The pen width and laser style the user picked, for as long as the app
+  /// runs.
+  final OverlayStyle overlayStyle = OverlayStyle();
+
+  /// Whether this connection's PC still has to be told [overlayStyle].
+  bool _styleDue = false;
 
   late final ThumbnailRequests _thumbnails = ThumbnailRequests(
     send: (slide) => sendDirect(RemoteCommands.slideThumb(slide)),
@@ -183,6 +198,10 @@ class WebSocketService extends ChangeNotifier {
 
   /// The laser can be put at a point of the slide picture ([sendLaserAt]).
   bool get absLaserAvailable => _state.absLaserSupported;
+
+  /// The PC app is older than this phone app (or from before versions were
+  /// sent): features the phone knows may be missing there.
+  bool get pcOutdated => PresentationState.pcOlderThan(_state.pcVersion, appVersion);
 
   // 🖼️ Slide pictures 🖼️
 
@@ -279,6 +298,7 @@ class WebSocketService extends ChangeNotifier {
         _state.caps = caps;
         _state.rawScreenImage = screen;
         _state.updateCaps(message, keep: true);
+        _sendOverlayStyle();
         _thumbnails.reset();
         notifyListeners();
         return;
@@ -288,6 +308,7 @@ class WebSocketService extends ChangeNotifier {
       final oldDeck = _state.deck;
       _state.updateFromSlideState(message);
       if (_state.deck != oldDeck) _thumbnails.reset();
+      _sendOverlayStyle();
       
       if (!_analytics.isTracking) {
         _analytics.startTracking(_state.totalSlides, _state.currentSlide);
@@ -301,6 +322,7 @@ class WebSocketService extends ChangeNotifier {
 
     if (message['type'] == 'STATUS') {
       _state.updateFromStatus(message);
+      _sendOverlayStyle();
       
       final stateStr = message['state'] as String?;
       if (stateStr == 'POWERPOINT_NOT_RUNNING') {
@@ -338,6 +360,29 @@ class WebSocketService extends ChangeNotifier {
     sendDirect(RemoteCommands.keepInk(_keepInkOnSlideChange));
     // A PC without previews would only log an unknown command.
     if (_state.previewsSupported) sendDirect(RemoteCommands.slidePreview(_slidePreview));
+    // Goes out once the PC's caps say that it draws them.
+    _styleDue = true;
+  }
+
+  /// The PC forgets the pen's width and the laser's style with the last phone,
+  /// also when only the link dropped: it is told again what the user picked.
+  void _sendOverlayStyle() {
+    final caps = _state.caps;
+    if (!_styleDue || caps == null) return;
+    final penWidth = caps.has(RemoteCaps.penWidth);
+    final laserStyle = caps.has(RemoteCaps.laserStyle);
+    final laserTrail = caps.has(RemoteCaps.laserTrail);
+    if (!penWidth && !laserStyle && !laserTrail) return;
+    _styleDue = false;
+    final style = overlayStyle;
+    if (penWidth && style.penWidth != RemoteCommands.penWidthDefault) {
+      sendDirect(RemoteCommands.penWidth(style.penWidth));
+    }
+    if (laserStyle &&
+        (style.laserBgr != OverlayStyle.usualLaserBgr || style.laserSize != RemoteCommands.laserSizeDefault)) {
+      sendDirect(RemoteCommands.laserStyle(style.laserBgr, style.laserSize));
+    }
+    if (laserTrail && style.laserTrail) sendDirect(RemoteCommands.laserTrail(true));
   }
 
   /// Sends a command without [sendCommand]'s optimistic state changes (a
@@ -402,10 +447,12 @@ class WebSocketService extends ChangeNotifier {
 
   Future<void> disconnect() async {
     _lastCommandError = null;
-    await _client.disconnect();
+    final closing = _client.disconnect();
+    // Before the wait: a new connection may start during it.
     _state.reset();
     _thumbnails.reset();
     notifyListeners();
+    await closing;
   }
 
   /// Manually trigger a reconnect.

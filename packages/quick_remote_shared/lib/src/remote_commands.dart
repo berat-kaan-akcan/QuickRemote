@@ -86,6 +86,9 @@ abstract class RemoteCommands {
     'SET_KEEP_INK',
     'SLIDE_PREVIEW',
     'SLIDE_THUMB',
+    'SET_PEN_WIDTH',
+    'SET_LASER_STYLE',
+    'SET_LASER_TRAIL',
   };
 
   // Parameterized commands; the PC validates the range of each value.
@@ -93,6 +96,27 @@ abstract class RemoteCommands {
   static String penColor(int bgr) => 'SET_PEN_COLOR:$bgr';
   static String highlighterColor(int bgr) => 'SET_HIGHLIGHTER_COLOR:$bgr';
   static String volumeSet(int level) => 'VOLUME_SET:$level';
+
+  /// The pen's width on QuickRemote's overlay: a level from 1 (thin) to
+  /// [penWidthLevels], [penWidthDefault] the usual. The programs' own pens
+  /// ignore it; a PC that draws it lists `penWidth` in its caps.
+  static String penWidth(int level) => 'SET_PEN_WIDTH:$level';
+  static const penWidthLevels = 5;
+  static const penWidthDefault = 3;
+
+  /// The overlay's laser dot: its color (BGR, like the pen's) and size, a
+  /// level from 1 (small) to [laserSizeLevels], [laserSizeDefault] the
+  /// usual. A PC that draws it lists `laserStyle` in its caps.
+  static String laserStyle(int bgr, int size) => 'SET_LASER_STYLE:$bgr:$size';
+  static const laserSizeLevels = 3;
+
+  /// The overlay's own laser color, the BGR of both apps' AppColors.laser.
+  static const laserBgrDefault = 0x3D6AFF;
+  static const laserSizeDefault = 2;
+
+  /// A short fading trail behind the overlay's laser dot, off until a phone
+  /// turns it on. A PC that draws it lists `laserTrail` in its caps.
+  static String laserTrail(bool on) => 'SET_LASER_TRAIL:${on ? 1 : 0}';
 
   /// The phone's "keep the ink on slide change" setting, sent after every
   /// connect and on change. The PC keeps it per phone, in memory only: the

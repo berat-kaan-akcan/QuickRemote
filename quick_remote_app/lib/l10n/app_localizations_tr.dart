@@ -182,7 +182,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get connectionRateLimited =>
-      'Çok fazla hatalı deneme. Bir dakika sonra tekrar deneyin.';
+      'Çok fazla hatalı deneme. Birkaç dakika bekleyin ya da bilgisayarda sunucuyu durdurup yeniden başlatın.';
 
   @override
   String get connectionTimeout => 'Bağlantı zaman aşımına uğradı.';
@@ -343,6 +343,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get remoteConnectionLost => 'Bağlantı koptu, otomatik bağlanılıyor...';
 
   @override
+  String get pcAppOutdated =>
+      'Bilgisayardaki QuickRemote bu telefondakinden eski. Bazı özellikler çalışmıyorsa PC uygulamasını güncelleyin.';
+
+  @override
   String get remoteReconnected => 'Yeniden bağlanıldı!';
 
   @override
@@ -418,6 +422,9 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get actionExitFullScreen => 'Tam ekrandan çık';
+
+  @override
   String get actionEnd => 'Bitir';
 
   @override
@@ -487,6 +494,26 @@ class AppLocalizationsTr extends AppLocalizations {
   String get colorPurple => 'Mor';
 
   @override
+  String get colorOrange => 'Turuncu';
+
+  @override
+  String get penWidthTitle => 'Kalınlık';
+
+  @override
+  String penWidthLevel(int level) {
+    return 'Kalınlık $level';
+  }
+
+  @override
+  String get laserSizeSmall => 'Küçük';
+
+  @override
+  String get laserSizeMedium => 'Orta';
+
+  @override
+  String get laserSizeLarge => 'Büyük';
+
+  @override
   String get penColorTitle => 'Kalem Rengi';
 
   @override
@@ -521,6 +548,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get toolZoom => 'Büyüteç';
+
+  @override
+  String get laserTrail => 'İz bırak';
 
   @override
   String get laserStyleTitle => 'Lazer türü';
@@ -1348,6 +1378,20 @@ class AppLocalizationsTr extends AppLocalizations {
   ) {
     return '**Ne oldu?**\n\n\n**Nasıl tekrarlanır?**\n\n\n---\nQuickRemote $version (telefon)\nPlatform: $platform\nBilgisayardaki programlar: $presenters\nBluetooth hedefi: $btTarget\n\nGünlüğü (Ayarlar → Hata günlüğünü paylaş) bu sayfaya ekleyebilirsin.';
   }
+
+  @override
+  String get settingsPrivacyTitle => 'Gizlilik politikası';
+
+  @override
+  String get settingsPrivacySubtitle =>
+      'Uygulama hiçbir veriyi geliştiriciye göndermez. Tarayıcıda açılır.';
+
+  @override
+  String get settingsLicensesTitle => 'Açık kaynak lisansları';
+
+  @override
+  String get settingsLicensesSubtitle =>
+      'Uygulamanın kullandığı kütüphaneler ve yazı tipleri';
 
   @override
   String get settingsCapabilitiesTitle => 'Neler yapılabilir?';

@@ -21,6 +21,39 @@ class CommandRouter {
       return;
     }
 
+    if (command.startsWith('SET_PEN_WIDTH:')) {
+      final level = parseIntArg(command, min: 1, max: RemoteCommands.penWidthLevels);
+      if (level == null) {
+        debugPrint('Invalid width in $command (must be 1-${RemoteCommands.penWidthLevels})');
+      } else {
+        service.setPenWidth(level);
+      }
+      return;
+    }
+
+    if (command.startsWith('SET_LASER_STYLE:')) {
+      // SET_LASER_STYLE:<bgr>:<size>
+      final parts = command.split(':');
+      final bgr = parts.length == 3 ? _strictInt(parts[1]) : null;
+      final size = parts.length == 3 ? _strictInt(parts[2]) : null;
+      if (bgr == null || bgr > 0xFFFFFF || size == null || size < 1 || size > RemoteCommands.laserSizeLevels) {
+        debugPrint('Invalid laser style in $command');
+      } else {
+        service.setLaserStyle(bgr, size);
+      }
+      return;
+    }
+
+    if (command.startsWith('SET_LASER_TRAIL:')) {
+      final on = parseIntArg(command, min: 0, max: 1);
+      if (on == null) {
+        debugPrint('Invalid value in $command (must be 0 or 1)');
+      } else {
+        service.setLaserTrail(on == 1);
+      }
+      return;
+    }
+
     if (command.startsWith('START_AT:')) {
       final slideNumber = parseIntArg(command, min: 1, max: 9999);
       if (slideNumber != null) {
@@ -150,6 +183,9 @@ class CommandRouter {
     if (!command.startsWith('SLIDE_THUMB:')) return null;
     return parseIntArg(command, min: 1, max: 9999);
   }
+
+  /// Digits only (no sign, no spaces), at most 8 of them.
+  static int? _strictInt(String text) => RegExp(r'^\d{1,8}$').hasMatch(text) ? int.parse(text) : null;
 
   /// Parses the integer after the first ':' of a `PREFIX:value` command.
   /// Returns null when missing, non-numeric or outside [min]..[max].

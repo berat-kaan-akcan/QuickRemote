@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import '../../linux/system_executable.dart';
 import 'avahi_publisher.dart';
 import 'platform_network.dart';
 
@@ -27,7 +28,7 @@ class LinuxNetwork implements PlatformNetwork {
 
   Future<ProcessResult?> _run(String exe, List<String> args) async {
     try {
-      return await Process.run(exe, args, environment: const {'LC_ALL': 'C'});
+      return await runSystem(exe, args, environment: const {'LC_ALL': 'C'});
     } catch (_) {
       return null; // executable not installed
     }
@@ -156,7 +157,7 @@ class LinuxNetwork implements PlatformNetwork {
     ];
     for (final (exe, args) in candidates) {
       try {
-        await Process.start(exe, args, mode: ProcessStartMode.detached);
+        await Process.start(systemExecutable(exe), args, mode: ProcessStartMode.detached);
         return;
       } catch (_) {}
     }
@@ -276,7 +277,7 @@ class LinuxNetwork implements PlatformNetwork {
       script = 'ufw allow from $subnet to any port $first:$last proto tcp && '
           'ufw allow from $subnet to any port 5353 proto udp';
     }
-    final result = await _run('pkexec', ['sh', '-c', script]);
+    final result = await _run('pkexec', ['/bin/sh', '-c', script]);
     return result != null && result.exitCode == 0;
   }
 }

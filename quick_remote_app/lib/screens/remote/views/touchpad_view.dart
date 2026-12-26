@@ -6,6 +6,7 @@ import '../../../services/presentation_timer_controller.dart';
 import '../../../widgets/presentation_timer.dart';
 import '../widgets/shared_buttons.dart';
 import '../../../models/draw_tool.dart';
+import '../../../models/overlay_style.dart';
 import '../widgets/tool_popover.dart';
 import '../widgets/touchpad_gesture_area.dart';
 import '../widgets/draw_tool_bar.dart';
@@ -22,12 +23,16 @@ class TouchpadView extends StatefulWidget {
   final Map<DrawTool, int> inks;
   final void Function(DrawTool tool, int bgr) onInk;
 
+  /// The pen's width and the laser's style last sent, kept by [ws].
+  final OverlayStyle overlayStyle;
+
   const TouchpadView({
     super.key,
     required this.ws,
     required this.timer,
     required this.inks,
     required this.onInk,
+    required this.overlayStyle,
   });
 
   @override
@@ -47,6 +52,17 @@ class _TouchpadViewState extends State<TouchpadView> {
   void _send(String command) {
     HapticFeedback.mediumImpact();
     widget.ws.sendCommand(command);
+  }
+
+  /// Sends the laser's color and size, one of them changed; the popover
+  /// stays open for the other.
+  void _sendLaserStyle({int? color, int? size}) {
+    final style = widget.overlayStyle;
+    setState(() {
+      style.laserBgr = color ?? style.laserBgr;
+      style.laserSize = size ?? style.laserSize;
+    });
+    _send(RemoteCommands.laserStyle(style.laserBgr, style.laserSize));
   }
 
   @override
@@ -94,20 +110,19 @@ class _TouchpadViewState extends State<TouchpadView> {
                 Expanded(
                   child: ShowToggleButton(
                     compact: true,
-                    running: show.running,
+                    running: show.endsShow,
                     // START puts a PDF viewer or a browser in full screen.
                     startLabel: show.startsFullScreen ? context.l10n.actionFullScreen : context.l10n.actionStart,
                     startIcon: show.startsFullScreen ? Icons.fullscreen_rounded : Icons.play_arrow_rounded,
-                    endLabel: context.l10n.actionEnd,
+                    endIcon: show.exitsFullScreen ? Icons.fullscreen_exit_rounded : Icons.stop_rounded,
+                    endLabel: show.exitsFullScreen
+                        ? context.l10n.actionExitFullScreen
+                        : context.l10n.actionEnd,
                     onTap: !connected
                         ? null
                         : () {
                             HapticFeedback.heavyImpact();
-                            _send(
-                              show.running
-                                  ? RemoteCommands.end
-                                  : RemoteCommands.start,
-                            );
+                            _send(show.startOrEnd);
                           },
                   ),
                 ),
@@ -122,6 +137,8 @@ class _TouchpadViewState extends State<TouchpadView> {
                 drawTool: drawTool,
                 inks: inks,
                 enabled: tools,
+                // Without a laser every touch draws.
+                tapTool: !tools || available.contains(DrawTool.laser) ? DrawTool.laser : drawTool,
                 laserCommand: style.command,
                 laserLabel: laserLabel,
                 laserIcon: laserIcon,
@@ -147,6 +164,15 @@ class _TouchpadViewState extends State<TouchpadView> {
                               style: style,
                               spotlight: show.spotlight,
                               zoom: show.zoom,
+                              overlayStyle: show.laserStyle ? widget.overlayStyle : null,
+                              onColor: (bgr) => _sendLaserStyle(color: bgr),
+                              onSize: (size) => _sendLaserStyle(size: size),
+                              onTrail: show.laserTrail
+                                  ? (on) {
+                                      _send(RemoteCommands.laserTrail(on));
+                                      setState(() => widget.overlayStyle.laserTrail = on);
+                                    }
+                                  : null,
                               onPicked: (value) => setState(() {
                                 _laserStyle = value;
                                 _popoverFor = null;
@@ -157,6 +183,13 @@ class _TouchpadViewState extends State<TouchpadView> {
                           ? InkPicker(
                               tool: popoverFor,
                               selected: widget.inks[popoverFor],
+                              width: widget.overlayStyle.penWidth,
+                              onWidth: popoverFor == DrawTool.pen && show.penWidth
+                                  ? (level) {
+                                      _send(RemoteCommands.penWidth(level));
+                                      setState(() => widget.overlayStyle.penWidth = level);
+                                    }
+                                  : null,
                               onPicked: (bgr) {
                                 // Pen and highlighter keep separate colors.
                                 _send(

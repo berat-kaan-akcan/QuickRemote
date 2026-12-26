@@ -77,7 +77,7 @@
   "errorUnknown": "İşlem başarısız oldu.",
   "connectionPinEmpty": "PIN kodu boş olamaz.",
   "connectionWrongPin": "PIN kodu yanlış.",
-  "connectionRateLimited": "Çok fazla hatalı deneme. Bir dakika sonra tekrar deneyin.",
+  "connectionRateLimited": "Çok fazla hatalı deneme. Birkaç dakika bekleyin ya da bilgisayarda sunucuyu durdurup yeniden başlatın.",
   "connectionTimeout": "Bağlantı zaman aşımına uğradı.",
   "connectionAuthTimeout": "Kimlik doğrulama zaman aşımına uğradı.",
   "connectionServerNotFound": "Sunucuya ulaşılamadı: {detail}",
@@ -147,6 +147,7 @@
   "scanTitle": "QR Kodu Tara",
   "scanHint": "PC ekranındaki QR kodu tarayın",
   "remoteConnectionLost": "Bağlantı koptu, otomatik bağlanılıyor...",
+  "pcAppOutdated": "Bilgisayardaki QuickRemote bu telefondakinden eski. Bazı özellikler çalışmıyorsa PC uygulamasını güncelleyin.",
   "remoteReconnected": "Yeniden bağlanıldı!",
   "remoteTabControls": "Kontroller",
   "remoteTabTouchpad": "Touchpad",
@@ -193,6 +194,7 @@
       }
     }
   },
+  "actionExitFullScreen": "Tam ekrandan çık",
   "actionEnd": "Bitir",
   "actionFullScreen": "Tam ekran",
   "@actionFullScreen": {
@@ -238,6 +240,17 @@
   "colorYellow": "Sarı",
   "colorWhite": "Beyaz",
   "colorPurple": "Mor",
+  "colorOrange": "Turuncu",
+  "penWidthTitle": "Kalınlık",
+  "penWidthLevel": "Kalınlık {level}",
+  "@penWidthLevel": {
+    "placeholders": {
+      "level": {"type": "int"}
+    }
+  },
+  "laserSizeSmall": "Küçük",
+  "laserSizeMedium": "Orta",
+  "laserSizeLarge": "Büyük",
   "penColorTitle": "Kalem Rengi",
   "highlighterColorTitle": "Vurgulayıcı Rengi",
   "toolPen": "Kalem",
@@ -256,6 +269,8 @@
   "clearInkUndoTooltip": "Tüm çizimleri temizle; basılı tutunca son çizgiyi geri alır",
   "toolSpotlight": "Spot ışığı",
   "toolZoom": "Büyüteç",
+  "laserTrail": "İz bırak",
+  "@laserTrail": {"description": "On/off key: the laser dot leaves a short fading trail"},
   "laserStyleTitle": "Lazer türü",
   "laserStyleSpotlightNote": "Spot ışığında ekran kararır, parmağınızın altı aydınlık kalır.",
   "toolLaser": "Lazer",
@@ -720,6 +735,10 @@
       }
     }
   },
+  "settingsPrivacyTitle": "Gizlilik politikası",
+  "settingsPrivacySubtitle": "Uygulama hiçbir veriyi geliştiriciye göndermez. Tarayıcıda açılır.",
+  "settingsLicensesTitle": "Açık kaynak lisansları",
+  "settingsLicensesSubtitle": "Uygulamanın kullandığı kütüphaneler ve yazı tipleri",
   "settingsCapabilitiesTitle": "Neler yapılabilir?",
   "settingsCapabilitiesSubtitle": "Hangi programda hangi özellik çalışır, karşılaştır",
   "capTitle": "Neler yapılabilir?",

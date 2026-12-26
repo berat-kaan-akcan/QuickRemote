@@ -351,6 +351,9 @@ class WearBridge {
       'running': wifi && _ws.isPptRunning,
       // The PC's overlay draws the laser outside a show too.
       'laserAnywhere': wifi && _ws.toolsAnywhere,
+      // ... and covers the screen black or white (caps' `blank`; an older
+      // PC without caps: wherever its overlay draws).
+      'blankAnywhere': wifi && (_ws.presenterCaps?.has(RemoteCaps.blank) ?? _ws.toolsAnywhere),
       // A PDF viewer or browser in front with no show: Start is full screen.
       'viewer': wifi && !_ws.isPptRunning && FrontWindow.isViewer(_ws.frontWindow),
       'current': wifi ? _ws.currentSlide : 0,

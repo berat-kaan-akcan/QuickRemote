@@ -96,4 +96,22 @@ void main() {
     state.reset();
     expect(state.caps, isNull);
   });
+
+  test('a PC older than the phone, or one without a version, is outdated', () {
+    expect(PresentationState.pcOlderThan(null, '1.0.0'), isTrue);
+    expect(PresentationState.pcOlderThan('0.9.3', '1.0.0'), isTrue);
+    expect(PresentationState.pcOlderThan('1.0.0', '1.0.1'), isTrue);
+    expect(PresentationState.pcOlderThan('1.0.0', '1.0.0'), isFalse);
+    expect(PresentationState.pcOlderThan('1.2.0', '1.1.9'), isFalse);
+    expect(PresentationState.pcOlderThan('1.10.0', '1.9.0'), isFalse);
+    expect(PresentationState.pcOlderThan('1.0.0-beta', '1.0.0'), isFalse);
+    expect(PresentationState.pcOlderThan('x', '0.0.1'), isTrue);
+  });
+
+  test('the auth reply carries the PC\'s version', () {
+    final state = PresentationState()..updatePresenters({'presenter': 'impress', 'version': '1.2.3'});
+    expect(state.pcVersion, '1.2.3');
+    state.updatePresenters({'presenter': 'impress'});
+    expect(state.pcVersion, isNull);
+  });
 }

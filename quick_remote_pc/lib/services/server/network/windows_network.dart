@@ -120,18 +120,9 @@ class WindowsNetwork implements PlatformNetwork {
     if (file.existsSync()) file.deleteSync();
     passwords.write(certPassword);
 
-    // Path and password go in through the environment: a user name with
-    // `$` or a backtick would break them inside a PowerShell string.
-    const script = r'''
-$cert = New-SelfSignedCertificate -DnsName "QuickRemote" -CertStoreLocation "cert:\CurrentUser\My" -NotAfter (Get-Date).AddYears(10) -ErrorAction Stop
-$pwd = ConvertTo-SecureString -String $env:QR_CERT_PASSWORD -Force -AsPlainText -ErrorAction Stop
-Export-PfxCertificate -Cert $cert -FilePath $env:QR_CERT_PATH -Password $pwd -ErrorAction Stop
-Remove-Item -Path "cert:\CurrentUser\My\$($cert.Thumbprint)" -ErrorAction Stop
-''';
-
     final res = await Process.run(
       PowerShellRunner.executable,
-      ['-NoProfile', '-NonInteractive', '-Command', script],
+      ['-NoProfile', '-NonInteractive', '-Command', certScript],
       environment: {'QR_CERT_PATH': certPath, 'QR_CERT_PASSWORD': certPassword},
     );
     if (res.exitCode != 0 || !file.existsSync()) {
@@ -139,6 +130,23 @@ Remove-Item -Path "cert:\CurrentUser\My\$($cert.Thumbprint)" -ErrorAction Stop
     }
     return _context(certPath, certPassword);
   }
+
+  /// Makes the certificate and leaves it only in the .pfx. Path and password
+  /// go in through the environment: a user name with `$` or a backtick would
+  /// break them inside a PowerShell string.
+  ///
+  /// Without `-DeleteKey` the private key would stay in the user's key store,
+  /// outside the encrypted .pfx. A Windows that refuses it still gets its
+  /// certificate out of the store.
+  @visibleForTesting
+  static const certScript = r'''
+$cert = New-SelfSignedCertificate -DnsName "QuickRemote" -CertStoreLocation "cert:\CurrentUser\My" -NotAfter (Get-Date).AddYears(10) -ErrorAction Stop
+$pwd = ConvertTo-SecureString -String $env:QR_CERT_PASSWORD -Force -AsPlainText -ErrorAction Stop
+Export-PfxCertificate -Cert $cert -FilePath $env:QR_CERT_PATH -Password $pwd -ErrorAction Stop
+$path = "cert:\CurrentUser\My\$($cert.Thumbprint)"
+try { Remove-Item -Path $path -DeleteKey -ErrorAction Stop }
+catch { if (Test-Path $path) { Remove-Item -Path $path -ErrorAction Stop } }
+''';
 
   static SecurityContext _context(String pfxPath, String password) => SecurityContext()
     ..useCertificateChain(pfxPath, password: password)
@@ -164,10 +172,14 @@ Remove-Item -Path "cert:\CurrentUser\My\$($cert.Thumbprint)" -ErrorAction Stop
     }
   }
 
+  /// Absolute, like [PowerShellRunner.executable].
+  @visibleForTesting
+  static String get explorer => '${Platform.environment['SystemRoot'] ?? r'C:\Windows'}\\explorer.exe';
+
   @override
   Future<void> openNetworkSettings() async {
     try {
-      await Process.run('explorer', ['ms-settings:network-wifi']);
+      await Process.run(explorer, ['ms-settings:network-wifi']);
     } catch (e) {
       debugPrint('Failed to open network settings: $e');
     }

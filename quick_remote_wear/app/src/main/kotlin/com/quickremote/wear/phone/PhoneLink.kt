@@ -198,6 +198,7 @@ class PhoneLink(context: Context) :
                     total = map.getInt(WearProtocol.KEY_TOTAL, 0),
                     laserAnywhere = map.getBoolean(WearProtocol.KEY_LASER_ANYWHERE, false),
                     viewer = map.getBoolean(WearProtocol.KEY_VIEWER, false),
+                    blankAnywhere = map.getBoolean(WearProtocol.KEY_BLANK_ANYWHERE, false),
                 )
             },
             pointer = Pointer.of(map.getString(WearProtocol.KEY_POINTER)),

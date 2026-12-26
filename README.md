@@ -272,9 +272,9 @@ QuickRemote/
 | **nsd** | mDNS cihaz keşfi |
 | **vibration** | Haptik geri bildirim |
 | **wakelock_plus** | Ekran uyku engelleme |
-| **flutter_background** | Uygulamanın arka planda kesintisiz çalışması |
 | **permission_handler** | Gerekli sistem izinlerinin yönetimi |
 | **crypto** | Sertifika parmak izi (SHA-256) |
+| **flutter_secure_storage** | Kayıtlı PIN'lerin şifreli saklanması |
 | **provider** | Durum yönetimi |
 | **shared_preferences** | Ayarlar, son cihazlar ve sabitlenen sertifikalar |
 | **share_plus & url_launcher** | Günlüğü paylaşma, sorun bildirme |

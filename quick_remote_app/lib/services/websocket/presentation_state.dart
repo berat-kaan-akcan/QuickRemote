@@ -56,6 +56,30 @@ class PresentationState {
     toolsAnywhere = authReply['overlay'] == true;
     zoomAvailable = authReply['zoom'] == true;
     absLaserSupported = authReply['absLaser'] == true;
+    final version = authReply['version'];
+    pcVersion = version is String ? version : null;
+  }
+
+  /// The PC app's version (`version` in its auth reply); null from a PC
+  /// from before it.
+  String? pcVersion;
+
+  /// Whether a PC app of version [pc] is older than [phone], the phone's
+  /// (null: a PC from before versions were sent, older than any phone that
+  /// reads them). Versions are MAJOR.MINOR.PATCH; anything after '-' or '+'
+  /// and parts that are not numbers count as 0.
+  static bool pcOlderThan(String? pc, String phone) {
+    if (pc == null) return true;
+    List<int> parts(String v) {
+      final core = v.split(RegExp(r'[-+]')).first.split('.');
+      return [for (var i = 0; i < 3; i++) i < core.length ? int.tryParse(core[i]) ?? 0 : 0];
+    }
+
+    final a = parts(pc), b = parts(phone);
+    for (var i = 0; i < 3; i++) {
+      if (a[i] != b[i]) return a[i] < b[i];
+    }
+    return false;
   }
 
   /// The PC draws the laser on its own overlay, so it works outside a

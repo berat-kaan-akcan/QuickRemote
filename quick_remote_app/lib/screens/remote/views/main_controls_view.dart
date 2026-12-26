@@ -170,20 +170,19 @@ class _MainControlsViewState extends State<MainControlsView> {
                   FadeSlideIn(
                     index: 1,
                     child: ShowToggleButton(
-                      running: show.running,
+                      running: show.endsShow,
                       // START puts a PDF viewer or a browser in full screen.
                       startLabel: show.startsFullScreen ? context.l10n.actionFullScreen : context.l10n.actionStart,
                       startIcon: show.startsFullScreen ? Icons.fullscreen_rounded : Icons.play_arrow_rounded,
-                      endLabel: context.l10n.actionEnd,
+                      endIcon: show.exitsFullScreen ? Icons.fullscreen_exit_rounded : Icons.stop_rounded,
+                      endLabel: show.exitsFullScreen
+                          ? context.l10n.actionExitFullScreen
+                          : context.l10n.actionEnd,
                       onTap: !connected
                           ? null
                           : () {
                               HapticFeedback.heavyImpact();
-                              _send(
-                                show.running
-                                    ? RemoteCommands.end
-                                    : RemoteCommands.start,
-                              );
+                              _send(show.startOrEnd);
                             },
                     ),
                   ),

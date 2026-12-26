@@ -68,6 +68,20 @@ class ProblemReport {
     body: l10n.issueBody(appVersion, platform, presenters, btTarget),
   );
 
+  /// The privacy policy (PRIVACY.md at the repository's root, Turkish and
+  /// English), the address the Play listing gives too.
+  static final privacyUrl = Uri.parse('https://github.com/berat-kaan-akcan/QuickRemote/blob/main/PRIVACY.md');
+
+  /// Opens the privacy policy in the browser; false when none could.
+  static Future<bool> openPrivacyPolicy() async {
+    try {
+      return await launchUrl(privacyUrl, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Privacy link failed: $e');
+      return false;
+    }
+  }
+
   /// Opens the new issue in the browser; false when none could.
   static Future<bool> openIssue(
     AppLocalizations l10n, {

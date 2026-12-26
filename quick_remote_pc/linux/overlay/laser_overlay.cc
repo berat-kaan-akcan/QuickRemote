@@ -15,13 +15,17 @@
 //   show            the laser dot (it appears at the next move)
 //   move X Y        the dot's position
 //   hide            no laser dot
-//   ink begin pen|highlighter RRGGBB X Y   a new stroke
+//   ink begin pen|highlighter RRGGBB X Y [WIDTH]   a new stroke; WIDTH
+//                   multiplies the usual width (0.25..4, default 1)
 //   ink to X Y      the stroke goes on to there
 //   ink end         the stroke is done
 //   ink clear       no ink
 //   spotlight on|off  the screen darkened but for a circle at the laser's
 //                   position (move), in place of the dot
 //   blank RRGGBB|off  the whole screen in one color, above the ink
+//   laser RRGGBB SCALE  the dot's color and size (SCALE times the usual,
+//                   0.5..3); until then the brand's orange at 1
+//   trail on|off    a short fading trail behind the dot (off at the start)
 // The window is mapped only while it shows a dot or ink. The ink is kept by
 // the app (lib/services/input/overlay_input_service.dart), which erases and
 // brings it back by clearing and drawing the strokes again.
@@ -39,7 +43,7 @@
 
 namespace {
 
-// AppColors.laser (#FF6A3D).
+// AppColors.laser (#FF6A3D): the dot's color until "laser" sets another.
 constexpr double kLaserR = 1.0;
 constexpr double kLaserG = 0x6A / 255.0;
 constexpr double kLaserB = 0x3D / 255.0;
@@ -53,9 +57,21 @@ constexpr double kShade = 0.6;
 constexpr double kSpotRadius = 0.13;
 constexpr double kSpotEdge = 0.15;
 
+// The trail: how long a place the dot has left stays visible, and how
+// opaque it is right behind the dot.
+constexpr gint64 kTrailUs = 350 * 1000;
+constexpr double kTrailAlpha = 0.6;
+constexpr guint kTrailFrameMs = 16;
+
 struct Point {
   double x;
   double y;
+};
+
+// Where the dot was, and when.
+struct TrailPoint {
+  Point at;
+  gint64 time;
 };
 
 struct Stroke {
@@ -73,12 +89,21 @@ struct Overlay {
   // The dot's radius and its glow's, in window pixels.
   double radius = 10;
   double glow = 26;
+  double laser_r = kLaserR;
+  double laser_g = kLaserG;
+  double laser_b = kLaserB;
+  double laser_scale = 1;
   bool laser = false;
   bool has_position = false;
   double x = 0;
   double y = 0;
   // The area the dot was last drawn in, cleared on the next move.
   GdkRectangle drawn = {0, 0, 0, 0};
+  bool trail = false;
+  std::vector<TrailPoint> trail_points;
+  // The area the trail was last drawn in, and the timer that fades it.
+  GdkRectangle trail_drawn = {0, 0, 0, 0};
+  guint trail_timer = 0;
   std::vector<Stroke> strokes;
   bool stroking = false;
   bool spotlight = false;
@@ -109,6 +134,13 @@ void queue_area(const GdkRectangle& area) {
   }
 }
 
+// The dot's size for the monitor: about 1 % of its height (11 px at 1080p),
+// times the "laser" scale.
+void size_dot() {
+  overlay.radius = std::fmax(6.0, overlay.monitor.height / 100.0) * overlay.laser_scale;
+  overlay.glow = overlay.radius * 2.6;
+}
+
 // Pen and highlighter widths: about 4 and 22 px at 1080p.
 double pen_width() { return std::fmax(2.0, overlay.monitor.height * 0.0035); }
 double highlighter_width() { return std::fmax(10.0, overlay.monitor.height * 0.02); }
@@ -131,14 +163,14 @@ void draw_stroke(cairo_t* cr, const Stroke& stroke) {
 void draw_dot(cairo_t* cr) {
   cairo_pattern_t* glow = cairo_pattern_create_radial(
       overlay.x, overlay.y, overlay.radius * 0.6, overlay.x, overlay.y, overlay.glow);
-  cairo_pattern_add_color_stop_rgba(glow, 0, kLaserR, kLaserG, kLaserB, 0.55);
-  cairo_pattern_add_color_stop_rgba(glow, 1, kLaserR, kLaserG, kLaserB, 0);
+  cairo_pattern_add_color_stop_rgba(glow, 0, overlay.laser_r, overlay.laser_g, overlay.laser_b, 0.55);
+  cairo_pattern_add_color_stop_rgba(glow, 1, overlay.laser_r, overlay.laser_g, overlay.laser_b, 0);
   cairo_set_source(cr, glow);
   cairo_arc(cr, overlay.x, overlay.y, overlay.glow, 0, 2 * G_PI);
   cairo_fill(cr);
   cairo_pattern_destroy(glow);
 
-  cairo_set_source_rgba(cr, kLaserR, kLaserG, kLaserB, 1);
+  cairo_set_source_rgba(cr, overlay.laser_r, overlay.laser_g, overlay.laser_b, 1);
   cairo_arc(cr, overlay.x, overlay.y, overlay.radius, 0, 2 * G_PI);
   cairo_fill(cr);
 
@@ -146,6 +178,31 @@ void draw_dot(cairo_t* cr) {
   cairo_set_source_rgba(cr, 1, 1, 1, 0.85);
   cairo_arc(cr, overlay.x, overlay.y, overlay.radius * 0.4, 0, 2 * G_PI);
   cairo_fill(cr);
+}
+
+// From the oldest place to the dot, thinner and fainter with age. Drawn as
+// one picture in which a newer piece replaces what it covers: laid over each
+// other, the pieces' round ends would show as beads.
+void draw_trail(cairo_t* cr) {
+  if (overlay.trail_points.empty()) return;
+  const gint64 now = g_get_monotonic_time();
+  cairo_push_group(cr);
+  cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
+  cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+  for (size_t i = 0; i < overlay.trail_points.size(); ++i) {
+    const TrailPoint& from = overlay.trail_points[i];
+    const double left = 1.0 - static_cast<double>(now - from.time) / kTrailUs;
+    if (left <= 0) continue;
+    const bool last = i + 1 == overlay.trail_points.size();
+    const Point to = last ? Point{overlay.x, overlay.y} : overlay.trail_points[i + 1].at;
+    cairo_set_source_rgba(cr, overlay.laser_r, overlay.laser_g, overlay.laser_b, kTrailAlpha * left * left);
+    cairo_set_line_width(cr, 2 * overlay.radius * (0.25 + 0.65 * left));
+    cairo_move_to(cr, from.at.x, from.at.y);
+    cairo_line_to(cr, to.x, to.y);
+    cairo_stroke(cr);
+  }
+  cairo_pop_group_to_source(cr);
+  cairo_paint(cr);
 }
 
 double spot_radius() { return overlay.monitor.height * kSpotRadius; }
@@ -183,7 +240,10 @@ gboolean on_draw(GtkWidget*, cairo_t* cr, gpointer) {
   } else if (overlay.spotlight) {
     draw_spotlight(cr);
   }
-  if (overlay.laser && !overlay.spotlight && overlay.has_position) draw_dot(cr);
+  if (overlay.laser && !overlay.spotlight && overlay.has_position) {
+    draw_trail(cr);
+    draw_dot(cr);
+  }
   return TRUE;
 }
 
@@ -220,6 +280,54 @@ void update_mapped() {
   }
 }
 
+// Everything the trail covers now, up to the dot.
+GdkRectangle trail_area() {
+  if (overlay.trail_points.empty()) return {0, 0, 0, 0};
+  double x0 = overlay.x, x1 = overlay.x, y0 = overlay.y, y1 = overlay.y;
+  for (const TrailPoint& point : overlay.trail_points) {
+    x0 = std::fmin(x0, point.at.x);
+    x1 = std::fmax(x1, point.at.x);
+    y0 = std::fmin(y0, point.at.y);
+    y1 = std::fmax(y1, point.at.y);
+  }
+  const int pad = static_cast<int>(std::ceil(overlay.radius)) + 2;
+  return {static_cast<int>(x0) - pad, static_cast<int>(y0) - pad, static_cast<int>(x1 - x0) + 2 * pad + 1,
+          static_cast<int>(y1 - y0) + 2 * pad + 1};
+}
+
+void queue_trail() {
+  queue_area(overlay.trail_drawn);
+  overlay.trail_drawn = trail_area();
+  queue_area(overlay.trail_drawn);
+}
+
+void clear_trail() {
+  overlay.trail_points.clear();
+  queue_trail();
+  if (overlay.trail_timer != 0) {
+    g_source_remove(overlay.trail_timer);
+    overlay.trail_timer = 0;
+  }
+}
+
+// Runs only while there is a trail to fade.
+gboolean on_trail_frame(gpointer) {
+  const gint64 oldest = g_get_monotonic_time() - kTrailUs;
+  auto& points = overlay.trail_points;
+  size_t gone = 0;
+  while (gone < points.size() && points[gone].time <= oldest) ++gone;
+  points.erase(points.begin(), points.begin() + gone);
+  queue_trail();
+  if (!points.empty()) return G_SOURCE_CONTINUE;
+  overlay.trail_timer = 0;
+  return G_SOURCE_REMOVE;
+}
+
+void set_trail(bool on) {
+  overlay.trail = on;
+  if (!on) clear_trail();
+}
+
 void show() {
   if (overlay.laser) return;
   overlay.laser = true;
@@ -234,6 +342,7 @@ void hide() {
   if (!overlay.laser) return;
   overlay.laser = false;
   overlay.has_position = false;
+  clear_trail();
   queue_area(overlay.drawn);
   overlay.drawn = {0, 0, 0, 0};
   update_mapped();
@@ -254,6 +363,10 @@ GdkRectangle spot_area() {
 void move(double fx, double fy) {
   if (!overlay.laser && !overlay.spotlight) return;
   const Point point = to_window(fx, fy);
+  if (overlay.trail && overlay.laser && !overlay.spotlight && overlay.has_position) {
+    overlay.trail_points.push_back({{overlay.x, overlay.y}, g_get_monotonic_time()});
+    if (overlay.trail_timer == 0) overlay.trail_timer = g_timeout_add(kTrailFrameMs, on_trail_frame, nullptr);
+  }
   overlay.x = point.x;
   overlay.y = point.y;
   overlay.has_position = true;
@@ -266,6 +379,7 @@ void set_spotlight(bool on) {
   if (on == overlay.spotlight) return;
   overlay.spotlight = on;
   if (on) {
+    clear_trail();
     overlay.has_position = false;
     overlay.drawn = spot_area();
   }
@@ -306,13 +420,13 @@ void ink_clear() {
   update_mapped();
 }
 
-void ink_begin(bool highlighter, unsigned rgb, const Point& at) {
+void ink_begin(bool highlighter, unsigned rgb, const Point& at, double scale) {
   Stroke stroke;
   stroke.highlighter = highlighter;
   stroke.r = ((rgb >> 16) & 0xFF) / 255.0;
   stroke.g = ((rgb >> 8) & 0xFF) / 255.0;
   stroke.b = (rgb & 0xFF) / 255.0;
-  stroke.width = highlighter ? highlighter_width() : pen_width();
+  stroke.width = (highlighter ? highlighter_width() : pen_width()) * scale;
   stroke.points.push_back(at);
   overlay.strokes.push_back(stroke);
   overlay.stroking = true;
@@ -347,9 +461,7 @@ void use_monitor(GdkMonitor* monitor) {
   overlay.stroking = false;
   update_mapped();
   overlay.monitor = geometry;
-  // About 1 % of the screen's height: 11 px at 1080p.
-  overlay.radius = std::fmax(6.0, geometry.height / 100.0);
-  overlay.glow = overlay.radius * 2.6;
+  size_dot();
   GtkWindow* window = GTK_WINDOW(overlay.window);
   gtk_widget_set_size_request(overlay.window, geometry.width, geometry.height);
   gtk_window_resize(window, geometry.width, geometry.height);
@@ -357,15 +469,31 @@ void use_monitor(GdkMonitor* monitor) {
   if (laser) show();
 }
 
+// The dot's color and size; the old dot's place is drawn again.
+void set_laser(unsigned rgb, double scale) {
+  queue_area(overlay.drawn);
+  overlay.laser_r = ((rgb >> 16) & 0xFF) / 255.0;
+  overlay.laser_g = ((rgb >> 8) & 0xFF) / 255.0;
+  overlay.laser_b = (rgb & 0xFF) / 255.0;
+  overlay.laser_scale = std::fmin(3.0, std::fmax(0.5, scale));
+  size_dot();
+  if (overlay.laser && overlay.has_position && !overlay.spotlight) {
+    overlay.drawn = dot_area();
+    queue_area(overlay.drawn);
+  }
+}
+
 // Numbers in the user's locale would break: gtk_init sets it, and Turkish
 // (like many others) reads "0.5" as 0. So not sscanf: g_ascii_strtod.
-bool read_numbers(const char* at, double* values, int count) {
+// [rest], when given, is set past the numbers read.
+bool read_numbers(const char* at, double* values, int count, const char** rest = nullptr) {
   for (int i = 0; i < count; ++i) {
     char* end = nullptr;
     values[i] = g_ascii_strtod(at, &end);
     if (end == at || !std::isfinite(values[i])) return false;
     at = end;
   }
+  if (rest != nullptr) *rest = at;
   return true;
 }
 
@@ -398,8 +526,13 @@ void ink(const char* args) {
     }
     char* end = nullptr;
     const unsigned long rgb = strtoul(rest, &end, 16);
-    if (end == rest || !read_numbers(end, at, 2)) return;
-    ink_begin(highlighter, static_cast<unsigned>(rgb & 0xFFFFFF), to_window(at[0], at[1]));
+    const char* after = nullptr;
+    if (end == rest || !read_numbers(end, at, 2, &after)) return;
+    // The width after the position; a line from before it has none.
+    double scale = 1;
+    double width[1];
+    if (read_numbers(after, width, 1)) scale = std::fmin(4.0, std::fmax(0.25, width[0]));
+    ink_begin(highlighter, static_cast<unsigned>(rgb & 0xFFFFFF), to_window(at[0], at[1]), scale);
   } else if (strncmp(args, "to ", 3) == 0) {
     if (read_numbers(args + 3, at, 2)) ink_to(to_window(at[0], at[1]));
   } else if (strcmp(args, "end") == 0) {
@@ -427,6 +560,15 @@ void handle(const char* line) {
     set_spotlight(true);
   } else if (strcmp(line, "spotlight off") == 0) {
     set_spotlight(false);
+  } else if (strncmp(line, "laser ", 6) == 0) {
+    char* end = nullptr;
+    const unsigned long rgb = strtoul(line + 6, &end, 16);
+    double scale[1];
+    if (end != line + 6 && read_numbers(end, scale, 1)) set_laser(static_cast<unsigned>(rgb & 0xFFFFFF), scale[0]);
+  } else if (strcmp(line, "trail on") == 0) {
+    set_trail(true);
+  } else if (strcmp(line, "trail off") == 0) {
+    set_trail(false);
   } else if (strcmp(line, "blank off") == 0) {
     set_blank(false, 0);
   } else if (strncmp(line, "blank ", 6) == 0) {
@@ -478,8 +620,7 @@ int main(int argc, char** argv) {
 
   GdkMonitor* monitor = primary_monitor();
   if (monitor != nullptr) gdk_monitor_get_geometry(monitor, &overlay.monitor);
-  overlay.radius = std::fmax(6.0, overlay.monitor.height / 100.0);
-  overlay.glow = overlay.radius * 2.6;
+  size_dot();
 
   // A popup is override-redirect: the window manager neither places nor
   // focuses it, and it stays above managed windows.

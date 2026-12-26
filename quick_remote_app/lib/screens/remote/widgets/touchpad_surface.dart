@@ -78,6 +78,7 @@ class TouchpadSurface extends StatelessWidget {
     required this.isDrawActive,
     required this.activeTool,
     this.selectedTool,
+    this.tapTool = DrawTool.laser,
     this.laserLabel,
     this.laserIcon,
     this.laserColor,
@@ -93,6 +94,9 @@ class TouchpadSurface extends StatelessWidget {
 
   /// The tool a double tap uses, named in the chip; [activeTool] if null.
   final DrawTool? selectedTool;
+
+  /// The tool a single tap uses, named in the first hint.
+  final DrawTool tapTool;
 
   /// Replaces "Laser" where the laser is the mouse cursor or the arrow.
   final String? laserLabel;
@@ -219,7 +223,7 @@ class TouchpadSurface extends StatelessWidget {
                 _HintRow(
                   count: 1,
                   text: context.l10n.tapForTool(
-                    _label(context, DrawTool.laser),
+                    _label(context, tapTool),
                   ),
                 ),
                 const SizedBox(height: 6),

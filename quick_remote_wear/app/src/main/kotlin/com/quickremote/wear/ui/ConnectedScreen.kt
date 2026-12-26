@@ -46,7 +46,8 @@ enum class Page { START, TOOLS, REMOTE }
  * Over Wi-Fi with no slideshow running (nothing open, or a PDF), the
  * computer ignores the laser and the black and white screens: they are
  * faded, and a tap says when they work. The laser stays on where the
- * computer draws it itself ([Show.laserAnywhere]). Over Bluetooth the watch
+ * computer draws it itself ([Show.laserAnywhere]), black and white where
+ * it covers the screen itself ([Show.blankAnywhere]). Over Bluetooth the watch
  * is told nothing about the show, so they stay as they are. [pointer] names
  * the laser.
  */
@@ -69,7 +70,8 @@ fun ConnectedScreen(
     val running = show?.running ?: (clock?.running == true)
     var blank by rememberSaveable { mutableStateOf<RemoteAction?>(null) }
     val showTools = show == null || running
-    val canPoint = showTools || show?.laserAnywhere == true
+    val canPoint = showTools || show.laserAnywhere
+    val canBlank = showTools || show.blankAnywhere
     var tip by remember { mutableStateOf<Notice?>(null) }
     val needsShow = stringResource(R.string.needs_show)
     val unavailable = { tip = Notice(needsShow) }
@@ -90,7 +92,7 @@ fun ConnectedScreen(
         if (!sent) return
         when (action) {
             RemoteAction.BLACK_SCREEN, RemoteAction.WHITE_SCREEN ->
-                blank = if (blank == action || !showTools) null else action
+                blank = if (blank == action || !canBlank) null else action
             else -> blank = null
         }
     }
@@ -184,7 +186,7 @@ fun ConnectedScreen(
                             onPress = { press(it) },
                             onLaser = onLaser,
                             pointer = pointer,
-                            showTools = showTools,
+                            canBlank = canBlank,
                             canPoint = canPoint,
                             onUnavailable = unavailable,
                         )

@@ -73,7 +73,14 @@
   "scanToConnect": "Scan the QR code to connect",
   "hideCode": "Hide code",
   "securityCode": "Security code: {code}",
-  "pairingPaused": "Too many wrong PIN attempts. Pairing is paused for 1 minute and the PIN was replaced.",
+  "pairingPaused": "Too many wrong PIN attempts. Pairing is paused for {minutes, plural, =1{1 minute} other{{minutes} minutes}} and the PIN was replaced.",
+  "@pairingPaused": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "showCode": "Show code",
   "connectedDevices": "Connected devices ({count})",
   "removeDeviceTooltip": "Disconnects it and replaces the PIN. Other devices stay connected.",

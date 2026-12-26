@@ -249,8 +249,9 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get pairingPaused =>
-      'Çok fazla hatalı PIN denemesi. Eşleştirme 1 dakika duraklatıldı ve PIN yenilendi.';
+  String pairingPaused(int minutes) {
+    return 'Çok fazla hatalı PIN denemesi. Eşleştirme $minutes dakika duraklatıldı ve PIN yenilendi.';
+  }
 
   @override
   String get showCode => 'Kodu göster';

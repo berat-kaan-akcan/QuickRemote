@@ -71,6 +71,37 @@ void main() {
     });
   });
 
+  group('blocks that grow', () {
+    /// Fails until [ip] is blocked; returns how long the block lasts.
+    Duration block(String ip) {
+      final start = now;
+      failTimes(ip, AuthManager.maxFailedAttemptsPerIp);
+      while (auth.isIPBlocked(ip)) {
+        now = now.add(const Duration(seconds: 30));
+      }
+      return now.difference(start) - const Duration(seconds: 30);
+    }
+
+    test('every further block of an address lasts twice as long, up to the limit', () {
+      final blocks = [for (var i = 0; i < 8; i++) block('10.0.0.5')];
+      expect(blocks.map((b) => b.inMinutes), [1, 2, 4, 8, 16, 32, 60, 60]);
+      expect(block('10.0.0.6').inMinutes, 1, reason: 'another address starts from the beginning');
+    });
+
+    test('a failure while blocked does not make the block longer', () {
+      failTimes('10.0.0.5', AuthManager.maxFailedAttemptsPerIp + 3);
+      now = now.add(AuthManager.ipBlockDuration + const Duration(seconds: 1));
+      expect(auth.isIPBlocked('10.0.0.5'), isFalse);
+    });
+
+    test('the right PIN forgets the earlier blocks', () {
+      block('10.0.0.5');
+      block('10.0.0.5');
+      auth.recordSuccessfulAuth('10.0.0.5');
+      expect(block('10.0.0.5').inMinutes, 1);
+    });
+  });
+
   group('pending connection limits', () {
     test('caps unauthenticated sockets per IP and releases slots', () {
       for (var i = 0; i < AuthManager.maxPendingPerIp; i++) {
@@ -138,6 +169,56 @@ void main() {
     });
   });
 
+  group('slow guessing', () {
+    test('wrong PINs add up to a pause, however far apart they come', () {
+      final started = <bool>[];
+      for (var i = 0; i < AuthManager.maxFailuresBetweenPauses; i++) {
+        started.add(auth.recordFailedAttempt('10.0.8.$i'));
+        now = now.add(const Duration(minutes: 10));
+      }
+      expect(started.last, isTrue, reason: 'the caller replaces the PIN');
+      expect(started.where((s) => s), hasLength(1));
+    });
+
+    test('every further pause lasts twice as long, up to the limit', () {
+      final pauses = <int>[];
+      for (var pause = 0; pause < 8; pause++) {
+        for (var i = 0; i <= AuthManager.maxGlobalFailures; i++) {
+          auth.recordFailedAttempt('10.$pause.1.$i');
+        }
+        pauses.add(auth.pauseDuration.inMinutes);
+        now = now.add(auth.pauseDuration - const Duration(seconds: 1));
+        expect(auth.isGloballyPaused, isTrue);
+        now = now.add(const Duration(seconds: 2));
+        expect(auth.isGloballyPaused, isFalse);
+      }
+      expect(pauses, [1, 2, 4, 8, 16, 32, 60, 60]);
+    });
+
+    // A new PIN alone does not help: a guess is as likely to hit the new one.
+    // Only fewer guesses do.
+    for (final addresses in [1, 8, 250]) {
+      test('$addresses addresses get few guesses in a day', () {
+        final end = now.add(const Duration(hours: 24));
+        var guesses = 0;
+        var next = 0;
+        while (now.isBefore(end)) {
+          for (var i = 0; i < addresses; i++) {
+            final ip = '10.1.0.${(next + i) % addresses}';
+            if (!auth.canAttemptAuth(ip)) continue;
+            auth.recordFailedAttempt(ip);
+            guesses++;
+            next += i + 1;
+            break;
+          }
+          // 20 a minute: just under the limit of the one-minute window.
+          now = now.add(const Duration(seconds: 3, milliseconds: 10));
+        }
+        expect(guesses, lessThan(1500)); // 0.17 % of the PINs
+      });
+    }
+  });
+
   group('clientKey', () {
     String key(String address) => AuthManager.clientKey(InternetAddress(address));
 
@@ -160,8 +241,14 @@ void main() {
   test('reset clears every limit', () {
     failTimes('10.0.0.5', AuthManager.maxFailedAttemptsPerIp);
     auth.tryReservePending('10.0.0.7');
+    now = now.add(AuthManager.ipBlockDuration + const Duration(seconds: 1));
+    expect(auth.isIPBlocked('10.0.0.5'), isFalse);
+    failTimes('10.0.0.5', AuthManager.maxFailedAttemptsPerIp);
     auth.reset();
     expect(auth.canAttemptAuth('10.0.0.5'), isTrue);
     expect(auth.pendingCount('10.0.0.7'), 0);
+    failTimes('10.0.0.5', AuthManager.maxFailedAttemptsPerIp);
+    now = now.add(AuthManager.ipBlockDuration + const Duration(seconds: 1));
+    expect(auth.isIPBlocked('10.0.0.5'), isFalse, reason: 'the length of the blocks starts over');
   });
 }

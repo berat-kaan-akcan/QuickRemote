@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quick_remote_shared/quick_remote_shared.dart';
 import '../../../models/draw_tool.dart';
+import '../../../models/overlay_style.dart';
 import '../../../l10n/app_language.dart';
 import '../../../theme/app_colors.dart';
 import '../../../widgets/ui/ui.dart';
@@ -15,6 +16,16 @@ List<(String, Color, int)> inkSwatches(BuildContext context) => [
       (context.l10n.colorGreen, AppColors.inkGreen, 65280),
       (context.l10n.colorYellow, AppColors.inkYellow, 65535),
       (context.l10n.colorWhite, AppColors.inkWhite, 16777215),
+      (context.l10n.colorPurple, AppColors.inkPurple, 8388736),
+    ];
+
+/// The laser dot's colors on QuickRemote's overlay: its own orange (BGR of
+/// AppColors.laser), then the inks that read on a slide.
+List<(String, Color, int)> laserSwatches(BuildContext context) => [
+      (context.l10n.colorOrange, AppColors.laser, OverlayStyle.usualLaserBgr),
+      (context.l10n.colorRed, AppColors.inkRed, 255),
+      (context.l10n.colorGreen, AppColors.inkGreen, 65280),
+      (context.l10n.colorBlue, AppColors.inkBlue, 16711680),
       (context.l10n.colorPurple, AppColors.inkPurple, 8388736),
     ];
 
@@ -80,10 +91,23 @@ class _NotchPainter extends CustomPainter {
 
 /// The pen's or highlighter's six inks; [selected] is the one last sent.
 class InkPicker extends StatelessWidget {
-  const InkPicker({super.key, required this.tool, required this.selected, required this.onPicked, required this.onClose});
+  const InkPicker({
+    super.key,
+    required this.tool,
+    required this.selected,
+    required this.onPicked,
+    required this.onClose,
+    this.width,
+    this.onWidth,
+  });
 
   final DrawTool tool;
   final int? selected;
+
+  /// The pen's width level and its picker, where the PC draws it (caps
+  /// `penWidth`); null: no width row.
+  final int? width;
+  final ValueChanged<int>? onWidth;
 
   /// Gets the BGR value.
   final ValueChanged<int> onPicked;
@@ -152,6 +176,60 @@ class InkPicker extends StatelessWidget {
               ),
           ],
         ),
+        if (onWidth != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          PenWidthRow(selected: width ?? RemoteCommands.penWidthDefault, onPicked: onWidth!),
+        ],
+      ],
+    );
+  }
+}
+
+/// The pen's width levels, thin to thick, each a dot of its size.
+class PenWidthRow extends StatelessWidget {
+  const PenWidthRow({super.key, required this.selected, required this.onPicked});
+
+  final int selected;
+  final ValueChanged<int> onPicked;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Row(
+      children: [
+        SizedBox(
+          width: 64,
+          child: Text(
+            context.l10n.penWidthTitle,
+            style: AppType.bodySmall.copyWith(color: p.textSecondary, fontSize: 12),
+          ),
+        ),
+        for (var level = 1; level <= RemoteCommands.penWidthLevels; level++)
+          Expanded(
+            child: Pressable(
+              semanticLabel: context.l10n.penWidthLevel(level),
+              selected: level == selected,
+              pressedScale: 0.88,
+              borderRadius: AppRadius.all(AppRadius.pill),
+              onTap: () {
+                HapticFeedback.lightImpact();
+                onPicked(level);
+              },
+              child: SizedBox(
+                height: 40,
+                child: Center(
+                  child: Container(
+                    width: 4.0 + level * 3.5,
+                    height: 4.0 + level * 3.5,
+                    decoration: BoxDecoration(
+                      color: level == selected ? p.textPrimary : p.textSecondary.withValues(alpha: 0.6),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -216,10 +294,23 @@ class LaserStylePicker extends StatelessWidget {
     required this.onPicked,
     required this.onClose,
     this.spotlight = true,
+    this.overlayStyle,
+    this.onColor,
+    this.onSize,
+    this.onTrail,
   });
 
   final LaserStyle style;
   final bool zoom;
+
+  /// The dot's color and size and their pickers, where the PC draws the
+  /// laser (caps `laserStyle`); null: none.
+  final OverlayStyle? overlayStyle;
+  final ValueChanged<int>? onColor;
+  final ValueChanged<int>? onSize;
+
+  /// The dot's trail, where the PC draws one (caps `laserTrail`).
+  final ValueChanged<bool>? onTrail;
 
   /// The PC has the spotlight (from a PC that sends caps, it may not).
   final bool spotlight;
@@ -243,6 +334,10 @@ class LaserStylePicker extends StatelessWidget {
                 style: AppType.titleSmall.copyWith(color: p.textPrimary, fontSize: 14),
               ),
             ),
+            if (overlayStyle != null && onTrail != null) ...[
+              _TrailKey(on: overlayStyle!.laserTrail, onChanged: onTrail!),
+              const SizedBox(width: AppSpace.xs),
+            ],
             AppIconButton(icon: Icons.close_rounded, tooltip: context.l10n.close, size: 32, iconSize: 20, onPressed: onClose),
           ],
         ),
@@ -265,7 +360,117 @@ class LaserStylePicker extends StatelessWidget {
           context.l10n.laserStyleSpotlightNote,
           style: AppType.bodySmall.copyWith(color: p.textSecondary, fontSize: 12),
         ),
+        if (overlayStyle != null && onColor != null && onSize != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          // One row: the colors, then the sizes as dots of their size.
+          Row(
+            children: [
+              for (final (name, color, bgr) in laserSwatches(context))
+                Expanded(
+                  child: Pressable(
+                    semanticLabel: name,
+                    selected: bgr == overlayStyle!.laserBgr,
+                    pressedScale: 0.88,
+                    borderRadius: AppRadius.all(AppRadius.pill),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      onColor!(bgr);
+                    },
+                    child: SizedBox(
+                      height: 40,
+                      child: Center(
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: bgr == overlayStyle!.laserBgr ? p.textPrimary : p.textPrimary.withValues(alpha: 0),
+                              width: 2,
+                            ),
+                          ),
+                          child: DecoratedBox(decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Container(width: 1, height: 24, margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs), color: p.border),
+              for (var size = 1; size <= RemoteCommands.laserSizeLevels; size++)
+                Expanded(
+                  child: Pressable(
+                    semanticLabel: switch (size) {
+                      1 => context.l10n.laserSizeSmall,
+                      2 => context.l10n.laserSizeMedium,
+                      _ => context.l10n.laserSizeLarge,
+                    },
+                    selected: size == overlayStyle!.laserSize,
+                    pressedScale: 0.88,
+                    borderRadius: AppRadius.all(AppRadius.pill),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      onSize!(size);
+                    },
+                    child: SizedBox(
+                      height: 40,
+                      child: Center(
+                        child: Container(
+                          width: 6.0 + size * 5,
+                          height: 6.0 + size * 5,
+                          decoration: BoxDecoration(
+                            color: size == overlayStyle!.laserSize ? p.textPrimary : p.textSecondary.withValues(alpha: 0.6),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ],
+    );
+  }
+}
+
+/// Turns the dot's trail on and off: a check and the word, filled while on.
+class _TrailKey extends StatelessWidget {
+  const _TrailKey({required this.on, required this.onChanged});
+
+  final bool on;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final color = on ? p.textPrimary : p.textSecondary;
+    return Pressable(
+      semanticLabel: context.l10n.laserTrail,
+      selected: on,
+      borderRadius: AppRadius.all(AppRadius.pill),
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onChanged(!on);
+      },
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: on ? p.surfaceSunken : null,
+          borderRadius: AppRadius.all(AppRadius.pill),
+          border: Border.all(color: on ? p.textPrimary : p.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(on ? Icons.check_rounded : Icons.gesture_rounded, size: 16, color: color),
+            const SizedBox(width: 6),
+            Text(context.l10n.laserTrail, style: AppType.labelSmall.copyWith(color: color, fontSize: 12)),
+          ],
+        ),
+      ),
     );
   }
 }

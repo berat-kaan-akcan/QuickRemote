@@ -142,8 +142,12 @@ class PptController {
     // Before the editor: WPS 12 opens PDFs in tabs of its editor's window.
     final viewer = PdfViewers.kindOf(_programOf(hwnd));
     if (viewer != null) return viewer;
-    if (_editorWindowKind(hwnd) != null) return FrontWindow.editor;
-    return FrontWindow.other;
+    return switch (_editorWindowKind(hwnd)) {
+      null => FrontWindow.other,
+      // Its home page and its other documents have the same window.
+      'wps' => PdfViewers.wpsFrameKind(_windowTitle(hwnd)),
+      _ => FrontWindow.editor,
+    };
   }
 
   /// SLIDE_STATE's `site`: the presentation site in the foreground browser
@@ -437,6 +441,15 @@ try {
     _toggled = null;
     if (toggled != null && GetForegroundWindow() == toggled.$1) {
       KeyboardSimulator.pressKeyCombo(toggled.$2);
+      return;
+    }
+    // A browser put in full screen by the user (F11), not by START: its
+    // Esc does not leave it, its own key does. The phone's "Exit full
+    // screen" sends END then. Not tried on Windows yet.
+    final viewer = _viewerInFront();
+    final front = GetForegroundWindow();
+    if (viewer?.end != null && PresenterCom.active == null && WindowCapture.coversMonitor(front)) {
+      KeyboardSimulator.pressKeyCombo(viewer!.end!);
       return;
     }
     // A show behind another window (its editor, a chat) is brought forward;

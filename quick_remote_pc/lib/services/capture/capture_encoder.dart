@@ -117,7 +117,7 @@ class CaptureEncoder {
     if (stroke.points.isEmpty) return;
     final lineWidth = stroke.highlighter
         ? math.max(4.0, height * highlighterWidth)
-        : math.max(1.5, height * penWidth);
+        : math.max(1.5, height * penWidth) * stroke.width;
     final radius = lineWidth / 2;
     final points = [
       for (final (x, y) in stroke.points) (x * width, y * height),

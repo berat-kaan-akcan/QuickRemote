@@ -152,6 +152,73 @@ void main() {
       expect(inner.calls, isNot(contains('setPenColor:16711680')));
     });
 
+    test('the pen\'s width the phone picked, kept when drawn again', () async {
+      await showBy(null);
+      service.setPenWidth(5);
+      await service.modePen();
+      stroke(0.2, 0.2);
+      await service.modeHighlighter();
+      stroke(0.3, 0.3);
+      // The pen twice as wide; the highlighter as it was.
+      expect(overlay.calls, containsAllInOrder(['inkBegin:pen:ff0000:x2.0', 'inkBegin:highlighter:ffff00']));
+      expect(service.strokes.first.width, 2.0);
+      expect(service.strokes.last.width, 1.0);
+    });
+
+    test('the laser\'s style goes to the overlay before the dot', () async {
+      await showBy(null);
+      service.setLaserStyle(0xFF0000, 3); // blue, large
+      expect(overlay.calls, isNot(contains(startsWith('laserStyle'))));
+      await service.modeLaser();
+      expect(overlay.calls, containsAllInOrder(['laserStyle:0000ff:x1.5', 'show']));
+      // While the dot shows a new style applies at once.
+      overlay.calls.clear();
+      service.setLaserStyle(0x00FF00, 1);
+      expect(overlay.calls, ['laserStyle:00ff00:x0.7']);
+    });
+
+    test('the laser\'s trail, where the overlay has one', () async {
+      overlay.supportsTrail = true;
+      expect((await service.capabilities()).has(RemoteCaps.laserTrail), isTrue);
+      await showBy(null);
+      service.setLaserTrail(true);
+      expect(overlay.calls, isNot(contains('laserTrail:on')));
+      await service.modeLaser();
+      expect(overlay.calls, containsAllInOrder(['laserTrail:on', 'show']));
+      // While the dot shows it changes at once.
+      overlay.calls.clear();
+      service.setLaserTrail(false);
+      expect(overlay.calls, ['laserTrail:off']);
+      // The last phone leaving takes it along.
+      service.setLaserTrail(true);
+      service.phonesGone();
+      overlay.calls.clear();
+      await service.modeLaser();
+      expect(overlay.calls, containsAllInOrder(['laserTrail:off', 'show']));
+    });
+
+    test('no trail from an overlay without one, nor in PowerPoint\'s own laser', () async {
+      expect((await service.capabilities()).has(RemoteCaps.laserTrail), isFalse);
+      overlay.supportsTrail = true;
+      await showBy('powerpoint');
+      expect((await service.capabilities()).has(RemoteCaps.laserTrail), isFalse);
+    });
+
+    // The next phone's remote opens with the usual width and laser.
+    test('the last phone leaving takes its pen width and laser style along', () async {
+      await showBy(null);
+      service.setPenWidth(5);
+      service.setLaserStyle(0xFF0000, 3);
+      await service.modeLaser();
+      service.phonesGone();
+      overlay.calls.clear();
+      await service.modeLaser();
+      expect(overlay.calls, containsAllInOrder(['laserStyle:ff6a3d:x1.0', 'show']));
+      await service.modePen();
+      stroke(0.2, 0.2);
+      expect(overlay.calls, contains('inkBegin:pen:ff0000'));
+    });
+
     test('the eraser takes away the strokes it touches', () async {
       await showBy(null);
       await service.modePen();
@@ -415,6 +482,16 @@ void main() {
       expect(ink.single.highlighter, isFalse);
       expect(ink.single.rgb, 0xFF0000);
       expect(ink.single.points, [(0.2, 0.3), (0.30000000000000004, 0.3)]);
+      expect(ink.single.width, 1);
+    });
+
+    test('the ink on it is as wide as on the screen', () async {
+      await showBy('impress');
+      inner.screen = picture();
+      service.setPenWidth(5);
+      await service.modePen();
+      stroke(0.2, 0.3);
+      expect((await service.captureScreen())!.ink.single.width, 2);
     });
 
     test('none while the show\'s black or white screen is on', () async {

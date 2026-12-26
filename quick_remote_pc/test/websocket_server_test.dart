@@ -443,6 +443,92 @@ void main() {
       await client.ws.close();
       await eventually(() => overlay.calls.contains('hide'));
     });
+
+    test('the ink goes and comes back with the program\'s black screen, not a poll later', () async {
+      Map<String, dynamic> show({required bool black}) =>
+          {'current': 1, 'total': 3, 'notes': '', 'presenter': 'impress', 'deckKey': 'd', 'isBlackScreen': black};
+      input.slideState = show(black: false);
+      final client = await authed();
+      await client.next('SLIDE_STATE');
+      client.command('MODE_PEN');
+      client.command('LEFT_DOWN');
+      client.command('LEFT_UP');
+      client.command('MODE_ARROW');
+      await eventually(() => overlay.calls.contains('inkEnd'));
+      overlay.calls.clear();
+
+      final watch = Stopwatch()..start();
+      input.slideState = show(black: true);
+      client.command('BLACK_SCREEN');
+      await eventually(() => overlay.calls.contains('inkClear'));
+      input.slideState = show(black: false);
+      client.command('BLACK_SCREEN');
+      await eventually(() => overlay.calls.any((c) => c.startsWith('inkBegin')));
+      // Two polls are 2 s apart.
+      expect(watch.elapsed, lessThan(const Duration(milliseconds: 1800)));
+    });
+
+    test('each phone points with its own laser', () async {
+      final a = await authed();
+      final b = await authed();
+      final c = await authed(); // never picked one
+      await c.next('STATUS');
+      Future<List<String>> pointWith(TestClient phone) async {
+        overlay.calls.clear();
+        phone.command('MODE_LASER');
+        await eventually(() => overlay.calls.contains('show'));
+        final styles = overlay.calls.where((call) => call.startsWith('laser')).toList();
+        phone.command('LASER_OFF');
+        phone.command('MODE_ARROW');
+        await eventually(() => overlay.calls.contains('hide'));
+        await settle();
+        return styles;
+      }
+
+      a.command(RemoteCommands.laserStyle(0x00FF00, 2));
+      a.command(RemoteCommands.laserTrail(true));
+      await a.next('ack');
+      b.command(RemoteCommands.laserStyle(0x0000FF, 3));
+      await b.next('ack');
+      await settle();
+      expect(await pointWith(a), containsAll(['laserStyle:00ff00:x1.0', 'laserTrail:on']));
+      expect(await pointWith(b), containsAll(['laserStyle:ff0000:x1.5', 'laserTrail:off']));
+      expect(await pointWith(c), containsAll(['laserStyle:ff6a3d:x1.0', 'laserTrail:off']));
+      expect(await pointWith(a), containsAll(['laserStyle:00ff00:x1.0', 'laserTrail:on']));
+
+      // Picking a color does not change the dot another phone is showing.
+      a.command('MODE_LASER');
+      await settle();
+      overlay.calls.clear();
+      b.command(RemoteCommands.laserStyle(0xFF0000, 2));
+      await settle();
+      expect(overlay.calls, isEmpty);
+      a.command('MODE_ARROW');
+      await settle();
+      expect(await pointWith(b), contains('laserStyle:0000ff:x1.0'));
+    });
+
+    test('stop clears the ink left on the screen', () async {
+      final client = await authed();
+      await client.next('STATUS');
+      client.command('MODE_PEN');
+      client.command('LEFT_DOWN');
+      client.command('LEFT_UP');
+      client.command('MODE_ARROW');
+      await eventually(() => overlay.calls.contains('inkEnd'));
+      overlay.calls.clear();
+      await server.stop();
+      expect(overlay.calls, contains('inkClear'));
+    });
+
+    test('stop uncovers a black screen', () async {
+      final client = await authed();
+      await client.next('STATUS');
+      client.command('BLACK_SCREEN');
+      await eventually(() => overlay.calls.contains('blank:000000'));
+      await server.stop();
+      expect(overlay.calls.last, 'blank:off');
+    });
   });
 
   group('two phones', () {

@@ -57,8 +57,24 @@ class WindowsLaserOverlay implements LaserOverlay {
   void hide() => _call('hide');
 
   @override
-  void inkBegin({required bool highlighter, required int rgb, required double relX, required double relY}) =>
-      _call('inkBegin', {'highlighter': highlighter, 'rgb': rgb & 0xFFFFFF, 'x': relX, 'y': relY});
+  void inkBegin({
+    required bool highlighter,
+    required int rgb,
+    required double relX,
+    required double relY,
+    double width = 1,
+  }) =>
+      _call('inkBegin', {'highlighter': highlighter, 'rgb': rgb & 0xFFFFFF, 'x': relX, 'y': relY, 'width': width});
+
+  @override
+  void laserStyle(int rgb, double scale) => _call('laserStyle', {'rgb': rgb & 0xFFFFFF, 'scale': scale});
+
+  // laser_overlay.cpp draws none yet.
+  @override
+  bool get supportsTrail => false;
+
+  @override
+  void laserTrail(bool on) {}
 
   @override
   void inkTo(double relX, double relY) => _call('inkTo', {'x': relX, 'y': relY});

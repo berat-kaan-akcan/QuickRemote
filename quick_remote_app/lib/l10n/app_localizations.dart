@@ -401,7 +401,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionRateLimited.
   ///
   /// In tr, this message translates to:
-  /// **'Çok fazla hatalı deneme. Bir dakika sonra tekrar deneyin.'**
+  /// **'Çok fazla hatalı deneme. Birkaç dakika bekleyin ya da bilgisayarda sunucuyu durdurup yeniden başlatın.'**
   String get connectionRateLimited;
 
   /// No description provided for @connectionTimeout.
@@ -692,6 +692,12 @@ abstract class AppLocalizations {
   /// **'Bağlantı koptu, otomatik bağlanılıyor...'**
   String get remoteConnectionLost;
 
+  /// No description provided for @pcAppOutdated.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bilgisayardaki QuickRemote bu telefondakinden eski. Bazı özellikler çalışmıyorsa PC uygulamasını güncelleyin.'**
+  String get pcAppOutdated;
+
   /// No description provided for @remoteReconnected.
   ///
   /// In tr, this message translates to:
@@ -824,6 +830,12 @@ abstract class AppLocalizations {
   /// **'Sunum Açık Değil, {programs}\'i başlatın'**
   String presentationNotOpen(String programs);
 
+  /// No description provided for @actionExitFullScreen.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tam ekrandan çık'**
+  String get actionExitFullScreen;
+
   /// No description provided for @actionEnd.
   ///
   /// In tr, this message translates to:
@@ -932,6 +944,42 @@ abstract class AppLocalizations {
   /// **'Mor'**
   String get colorPurple;
 
+  /// No description provided for @colorOrange.
+  ///
+  /// In tr, this message translates to:
+  /// **'Turuncu'**
+  String get colorOrange;
+
+  /// No description provided for @penWidthTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kalınlık'**
+  String get penWidthTitle;
+
+  /// No description provided for @penWidthLevel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kalınlık {level}'**
+  String penWidthLevel(int level);
+
+  /// No description provided for @laserSizeSmall.
+  ///
+  /// In tr, this message translates to:
+  /// **'Küçük'**
+  String get laserSizeSmall;
+
+  /// No description provided for @laserSizeMedium.
+  ///
+  /// In tr, this message translates to:
+  /// **'Orta'**
+  String get laserSizeMedium;
+
+  /// No description provided for @laserSizeLarge.
+  ///
+  /// In tr, this message translates to:
+  /// **'Büyük'**
+  String get laserSizeLarge;
+
   /// No description provided for @penColorTitle.
   ///
   /// In tr, this message translates to:
@@ -997,6 +1045,12 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Büyüteç'**
   String get toolZoom;
+
+  /// On/off key: the laser dot leaves a short fading trail
+  ///
+  /// In tr, this message translates to:
+  /// **'İz bırak'**
+  String get laserTrail;
 
   /// No description provided for @laserStyleTitle.
   ///
@@ -2382,6 +2436,30 @@ abstract class AppLocalizations {
     String presenters,
     String btTarget,
   );
+
+  /// No description provided for @settingsPrivacyTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gizlilik politikası'**
+  String get settingsPrivacyTitle;
+
+  /// No description provided for @settingsPrivacySubtitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygulama hiçbir veriyi geliştiriciye göndermez. Tarayıcıda açılır.'**
+  String get settingsPrivacySubtitle;
+
+  /// No description provided for @settingsLicensesTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Açık kaynak lisansları'**
+  String get settingsLicensesTitle;
+
+  /// No description provided for @settingsLicensesSubtitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygulamanın kullandığı kütüphaneler ve yazı tipleri'**
+  String get settingsLicensesSubtitle;
 
   /// No description provided for @settingsCapabilitiesTitle.
   ///

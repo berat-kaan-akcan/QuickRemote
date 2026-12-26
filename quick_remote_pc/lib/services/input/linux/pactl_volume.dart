@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import '../../linux/system_executable.dart';
 import '../input_service.dart';
 
 /// System volume through `pactl` (PulseAudio and PipeWire-Pulse).
@@ -13,7 +14,7 @@ class PactlVolume {
 
   Future<ProcessResult?> _pactl(List<String> args) async {
     try {
-      return await Process.run('pactl', args, environment: _env);
+      return await runSystem('pactl', args, environment: _env);
     } catch (e) {
       debugPrint('pactl not available: $e');
       return null;

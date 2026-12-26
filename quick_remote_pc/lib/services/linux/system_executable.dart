@@ -5,12 +5,21 @@ import 'dart:io';
 /// PATH (~/.local/bin, a project venv) is not picked up. Falls back to the
 /// bare name, resolved through PATH, when it is installed somewhere else.
 String systemExecutable(String name, {List<String> extraDirs = const []}) {
-  for (final dir in ['/usr/bin', '/usr/local/bin', '/bin', ...extraDirs]) {
+  for (final dir in [...systemDirs, ...extraDirs]) {
     final path = '$dir/$name';
     if (File(path).existsSync()) return path;
   }
   return name;
 }
+
+/// Where [systemExecutable] looks; the sbin folders hold `ip` on some
+/// distributions.
+const systemDirs = ['/usr/bin', '/usr/local/bin', '/bin', '/usr/sbin', '/sbin'];
+
+/// Runs the system program [name] ([systemExecutable]). Throws a
+/// [ProcessException] when it is not installed.
+Future<ProcessResult> runSystem(String name, List<String> args, {Map<String, String>? environment}) =>
+    Process.run(systemExecutable(name), args, environment: environment);
 
 /// `soffice` of distribution packages, then of LibreOffice's own installers
 /// (/opt/libreofficeX.Y), which add no PATH entry.

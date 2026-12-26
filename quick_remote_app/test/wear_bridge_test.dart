@@ -19,6 +19,7 @@ class FakeConnection extends WebSocketService {
   bool running = false;
   bool overlay = false;
   String? front;
+  PresenterCaps? caps;
   int current = 0;
   int total = 0;
   Failure? error;
@@ -45,6 +46,8 @@ class FakeConnection extends WebSocketService {
   bool get toolsAnywhere => overlay;
   @override
   String? get frontWindow => front;
+  @override
+  PresenterCaps? get presenterCaps => caps;
   @override
   int get currentSlide => current;
   @override
@@ -196,7 +199,7 @@ void main() {
 
     await fromWatch('hello');
     expect(states(), [
-      {'link': 'connected', 'mode': 'wifi', 'pc': '192.168.1.20', 'running': false, 'laserAnywhere': false, 'viewer': false, 'current': 0, 'total': 0, 'pointer': 'laser', ...noClock},
+      {'link': 'connected', 'mode': 'wifi', 'pc': '192.168.1.20', 'running': false, 'laserAnywhere': false, 'blankAnywhere': false, 'viewer': false, 'current': 0, 'total': 0, 'pointer': 'laser', ...noClock},
     ]);
   });
 
@@ -236,6 +239,7 @@ void main() {
       'pc': '192.168.1.20',
       'running': true,
       'laserAnywhere': false,
+      'blankAnywhere': false,
       'viewer': false,
       'current': 5,
       'total': 20,
@@ -256,6 +260,20 @@ void main() {
       ..overlay = true
       ..change();
     expect(states().last['laserAnywhere'], isTrue);
+  });
+
+  test('black and white work without a show where the PC says so', () async {
+    await fromWatch('hello');
+    ws
+      ..connect192()
+      ..overlay = true
+      ..caps = const PresenterCaps(front: FrontWindow.pdf, caps: {RemoteCaps.blank})
+      ..change();
+    expect(states().last['blankAnywhere'], isTrue);
+    ws
+      ..caps = const PresenterCaps(front: FrontWindow.pdf)
+      ..change();
+    expect(states().last['blankAnywhere'], isFalse);
   });
 
   test('a PDF viewer or browser in front without a show makes Start full screen on the watch', () async {
@@ -433,6 +451,7 @@ void main() {
         'pc': 'berat-cachyos',
         'running': false,
         'laserAnywhere': false,
+        'blankAnywhere': false,
         'viewer': false,
         'current': 0,
         'total': 0,

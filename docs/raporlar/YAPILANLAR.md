@@ -1,6 +1,6 @@
 # QuickRemote: yapılanlar
 
-Son güncelleme: 2026-10-26. Bitmiş işler, denemelerin sonuçları ve verilen kararlar bu dosyada. Açık işler [YAPILMAYANLAR.md](YAPILMAYANLAR.md)'de; tarayıcıda PowerPoint ve Google Slaytlar için ayrı plan [PPT_WEB_PLAN.md](PPT_WEB_PLAN.md).
+Son güncelleme: 2026-12-22. Bitmiş işler, denemelerin sonuçları ve verilen kararlar bu dosyada. Açık işler [YAPILMAYANLAR.md](YAPILMAYANLAR.md)'de; tarayıcıda PowerPoint ve Google Slaytlar için ayrı plan [PPT_WEB_PLAN.md](PPT_WEB_PLAN.md).
 
 Bu dosya şunlardan toplandı (2026-10-26, eskileri silindi, geçmişi git'te): `DURUM.md`, `KALANLAR.md`, `WINDOWS-DENEME.md`, `docs/raporlar/` içindeki ACIK_ISLER, ALTYAPI, OVERLAY, SLIDE_PREVIEW (rapor ve görev), SITE_YENILEME, CI_RAPOR, GUVENLIK_DENETIMI ve KULLANICI_DENETIMI raporları. Kodun nasıl çalıştığının ayrıntısı NOTES.md'de; burada ne yapıldığı, neyin nerede denendiği ve neden öyle karar verildiği var.
 
@@ -12,12 +12,12 @@ Bu dosya şunlardan toplandı (2026-10-26, eskileri silindi, geçmişi git'te): 
 
 | Proje | Sonuç | Tarih |
 |---|---|---|
-| Ortak paket | 43 test geçti | 2026-11-17 |
-| PC | 373 test geçti | 2026-11-17 |
-| Telefon | 206 test geçti | 2026-11-17 |
+| Ortak paket | 43 test geçti | 2026-12-22 |
+| PC | 412 test geçti | 2026-12-22 |
+| Telefon | 222 test geçti | 2026-12-22 |
 | Python köprüleri | 71 test geçti | 2026-11-17 |
-| Saat | 37 test geçti | 2026-11-17 |
-| `dart analyze` (üç Dart projesi) | sorun yok | 2026-11-17 |
+| Saat | 39 test geçti | 2026-12-22 |
+| `dart analyze` (üç Dart projesi), telefon ve saat `lintDebug` | hata yok | 2026-12-22 |
 
 ---
 
@@ -127,6 +127,43 @@ Hepsi Linux'ta yazıldı ve birim testleri geçti; cihazda ve Windows'ta **denen
 - **Windows sertifika parolası**: `CertPasswordStore` parolayı DPAPI ile (kullanıcıya özel, sabit entropi, `CRYPTPROTECT_UI_FORBIDDEN`) `cert_pwd.dpapi`'de tutuyor. Eski `cert_pwd.txt` bir kez okunup şifreli yazılıyor ve siliniyor; şifreleme başarısızsa düz dosya kalıyor ve sertifika korunuyor. Dosya yanına yazılıp yeniden adlandırılıyor (yarım dosya kalmaz). FFI'da giriş ve çıkış tamponları sıfırlanıp serbest bırakılıyor. **Beklenen davranış:** DPAPI parolayı çözemezse (klasör başka bilgisayara ya da kullanıcıya taşındı, kullanıcının parolası yönetici tarafından sıfırlandı, ya da dosyayı tanımayan eski sürüme dönüldü) yeni sertifika üretilir ve telefonlar güvenlik kodunu yeniden sorar. 10 birim testi (DPAPI yerine sahte dönüşümle); `Dpapi` Windows'ta çalıştırılmadı.
 - **PowerShell çıktı işareti**: sabit `___PS_DONE___` yerine her iş için rastgele `___PS_DONE_<32 onaltılık>___`. Yalnızca o anki işin işareti işi bitirir: notlardaki bir satır da, zaman aşımına uğramış bir işin geç gelen işareti de bitirmez; iki iş arasında gelen satırlar sonraki yanıta karışmaz. `PowerShellRunner` süreç başlatıcıyı ve süreleri dışarıdan alabiliyor; 6 birim testi sahte süreçle (işareti taklit eden ve satır bölmeleriyle parçalanan notlar, zaman aşımı, ölen süreç). Gerçek `powershell.exe` ile denenmedi.
 - **Hız sınırları**: `TlsHandshakeGate` 10 saniyede istemci başına 20, toplam 100 yeni el sıkışma başlatıyor; fazlası TLS'ten önce kapanıyor, pencere geçince yeniden alınıyor, kimse kalıcı engellenmiyor. İstemci anahtarı `AuthManager.clientKey` (IPv4-mapped düz IPv4, IPv6 /64); tablo toplam sınırla sınırlı. Reddedilenler pencere başına bir satır günlüğe yazılıyor (sel günlük dosyalarını döndürmesin). Kimliği doğrulanmış telefon saniyede 1000 hareket çerçevesi gönderebilir, fazlası düşer, bağlantı kalır; komut sınırı (30/sn, LEFT_UP, MODE_ARROW ve LASER_OFF hariç) ayrı sayılır. Telefon touchpad'i 16 ms'de en çok bir çerçeve, saat saniyede en çok 40 gönderir. Sayılar gerçek ağda ölçülmedi.
+
+### Proje denetiminde bulunan hatalar (2026-12-22)
+
+Birim testleri ve lint geçti; saatin lazeri **denenmedi** (YAPILMAYANLAR 4. bölüm).
+
+- **Android 7-8.1'de açılışta çökme**: `BluetoothHidService` Android 9 sınıflarını yüklüyordu; artık yalnızca Android 9+'da oluşturuluyor (`@RequiresApi`). CI'nin telefon işine `:app:lintDebug` eklendi, bu tür hatayı yakalar.
+  - **Denendi** (2026-12-22, Android 7.0 emülatörü): önceki sürüm açılışta `NoClassDefFoundError` ile kapanıyor, düzeltilmişi açılıyor; Bluetooth ekranı "desteklenmiyor" diyor, Wi-Fi ile bağlanıyor, arka plan hizmeti çalışıyor. 8.0 ve 8.1 ayrıca denenmedi.
+- **Sunucu durunca kaplamadaki çizgi ve siyah ekran kalıyordu**: `WebSocketServer.stop` kaplamayı temizliyor (`phonesGone`).
+- **Bağlanırken vazgeçmek bağlantıyı iptal etmiyordu**: `WebSocketClient` denemeleri numaralıyor; yenisi ya da `disconnect` öncekini iptal eder, PIN gitmez, geç gelen soket kapanır.
+- **Kalem kalınlığı ve lazer stili** telefonla PC arasında kayıyordu: PC son telefon ayrılınca varsayılana dönüyor, telefon seçileni her bağlantıda yeniden gönderiyor. Ekran resmindeki çizgi de seçilen kalınlıkta.
+- **IPv6'sı kapalı bilgisayarda sunucu açılmıyordu**: `TlsHandshakeGate.bindAny` IPv4'e dönüyor.
+- **Android arka plan hizmeti** Activity kapanınca açık kalıyordu; **saatin doğrudan lazer bağlantısı** Bluetooth kapanıp açılınca dönmüyordu. İkisi de düzeltildi.
+  - **Denendi, hizmet** (2026-12-22, Android 17 emülatörü, "Etkinlikleri saklama" açık): kumandadan ana ekrana dönünce hizmet, bildirim ve uyanık tutma kilidi gidiyor; düzeltmeden önceki sürümde üçü de kalıyordu. Bluetooth ekranı 8 kez hızla açılıp kapatıldı, çökme yok.
+- `check_16kb.sh` hiç kütüphane bulamayınca artık hata veriyor.
+
+### Küçük işler listesi (2026-12-22)
+
+Kodu yazıldı, birim testlerinden geçti; izin çizimi dışında gerçek ortamda **denenmedi**.
+
+- **Siyah ekrandan dönünce mürekkep**: sunucu BLACK/WHITE_SCREEN'den 300 ms ve 1 sn sonra slayt durumunu okuyor; mürekkep sonraki yoklamayı (2 sn'ye kadar) beklemiyor. Siyah ekran bilgisayarın klavyesinden kapatılırsa hâlâ yoklama bekleniyor.
+- **Lazeri olmayan PC**: `caps`'te lazer yoksa dokunmatik alanda tek dokunuş seçili araçla çiziyor, ipucu da o aracı söylüyor.
+- **WPS'in penceresi (Windows)**: ana sayfa, belge ve tablo sekmesi artık `editor` değil `other` (`PdfViewers.wpsFrameKind`, pencere başlığından).
+- **WPS gösterisi biterken "0 / 0"**: 0 okunan tur telefona gönderilmiyor (`SHOW_CLOSING`).
+- **Saat**: bildirimler kapalıyken, bilgisayara bağlanınca bir kez nedenini söylüyor (`notificationTipDue`).
+- **Lazerin izi (Linux katmanı)**: telefonda lazer türü panelinde "İz bırak" (`SET_LASER_TRAIL`, `caps`'te `laserTrail`), varsayılan kapalı; 350 ms'de incelip soluyor.
+  - **Denendi**: katman sanal bir KWin oturumunda (XWayland, yazılım çizimi) çalıştırıldı; iz düzgün, durunca kayboluyor, dururken işlemci kullanmıyor.
+- **Her telefonun kendi lazeri**: sunucu rengi, boyutu ve izi telefon başına saklıyor, işaret eden telefonunkini kullanıyor. Aynı anda yine tek telefon işaret edebiliyor.
+
+### Güvenlik taramasında bulunanlar (2026-12-22)
+
+Kritik açık bulunmadı; bir uyarı ve dört küçük not düzeltildi. Birim testleri geçti; Windows kısmı ve PIN'lerin telefonda taşınması **denenmedi** (YAPILMAYANLAR 4. ve 6. bölüm).
+
+- **PIN'in yavaş yavaş denenmesi**: 20/dk sınırının altında kalan biri 8 adresle günde 22.081 deneme yapabiliyordu (%2,45). Artık bir adresin her yeni engeli ve eşleştirmenin her yeni duraklaması öncekinin iki katı sürüyor (en çok 1 saat), toplam 50 yanlış deneme de duraklatıyor. Aynı benzetimde günde 840 deneme (%0,09). PIN'i yenilemek tek başına işe yaramıyor: tahminin tutma ihtimali yeni PIN'de de aynı. Sunucuyu durdurup başlatmak sayaçları sıfırlar; bağlı telefonlar etkilenmez.
+- **Telefondaki kayıtlı PIN'ler** artık `flutter_secure_storage`'da (Android anahtar deposu); eski sürümün düz metin PIN'leri ilk açılışta taşınıp siliniyor. Anahtar deposu çalışmazsa bilgisayar listede kalır, PIN yeniden sorulur.
+- **Windows sertifikası** depodan özel anahtarıyla siliniyor (`-DeleteKey`). Eski sürümlerin bıraktığı anahtarlar silinmiyor.
+- **Programlar tam yoldan başlatılıyor** (`runSystem`, `explorer.exe`); `pkexec`'e `/bin/sh` veriliyor, çünkü çıplak adı kullanıcının PATH'inde arıyor.
+- **GitHub'ın kendi action'ları** da commit koduyla sabit.
 
 ### CI, release ve paketler
 

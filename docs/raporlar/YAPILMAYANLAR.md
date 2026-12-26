@@ -1,6 +1,6 @@
 # QuickRemote: yapılmayanlar
 
-Son güncelleme: 2026-10-28. Bütün açık işler bu dosyada: denenmemiş özellikler, yazılmamış kod, bekleyen kararlar ve bilerek sonraya bırakılanlar. Bitenler [YAPILANLAR.md](YAPILANLAR.md)'de.
+Son güncelleme: 2026-12-22. Bütün açık işler bu dosyada: denenmemiş özellikler, yazılmamış kod, bekleyen kararlar ve bilerek sonraya bırakılanlar. Bitenler [YAPILANLAR.md](YAPILANLAR.md)'de.
 
 Bir madde bitince buradan silinir ve YAPILANLAR.md'deki ilgili bölüme sonucuyla (tarih, sürüm, ne görüldü) yazılır.
 
@@ -37,15 +37,15 @@ Yolların karşılaştırması, deneme listesi ve sonuç tablosu: [WINDOWS_BT_ON
 
 ### Küçük işler ve fikirler
 
-- [ ] **PC'nin sürümü `auth` yanıtında**: telefon eski bir PC'ye "PC uygulamasını güncelleyin" diyebilsin diye (önizleme, `caps`, `site` gibi protokol farklarında kullanıcı nedenini anlar).
-- [ ] **Telefonda PDF tam ekranından çıkış tuşu**: PC tam ekran olup olmadığını bildirmiyor.
-- [ ] **Saat, gösteri dışında siyah/beyaz ekranı soluk gösteriyor**: kaplama orada çalıştığı hâlde. Saate ayrı bir bayrak gerekiyor (`laserAnywhere` gibi). 2026-10-28'de WPS PDF önündeyken saatte yine görüldü.
-- [ ] **Siyah ekran açıkken kaplamanın mürekkebi**: programın siyah ekranından dönünce mürekkep yoklama süresi kadar (≤2 sn) gecikmeyle yeniden çiziliyor.
-- [ ] **Küçük uç durum**: PC `caps`'te kalemi listeleyip lazeri listelemezse dokunmatik alandaki tek dokunuş başarısız olur.
-- [ ] **WPS'in ana sayfası Windows'ta "editor" sayılıyor** (`front`). START artık orada F5 basmıyor (`START_FAILED`), ama telefon "düzenleyici önde" sanıyor.
-- [ ] **WPS gösterisi biterken telefon bir an "0 / 0" alıyor** (Windows, WPS 12.1).
-- [ ] **Saat, bildirim izni reddedilince bunu söylemiyor**: Ongoing Activity görünmez, ekran uyanınca saat yüzü gelir. Hata değil, ama kullanıcı nedenini bilmez.
-- [ ] Kaplama planında kalan komutlar: `SET_PEN_WIDTH:n` (kalem kalınlığı), `SET_LASER_STYLE` (lazer rengi, boyutu, izi). Çoklu telefonda her telefona ayrı renkli lazer (fikir).
+- [ ] **Lazerin izi Windows'ta yok**: Linux katmanı çiziyor (2026-12-22), `laser_overlay.cpp` çizmiyor. Windows'ta `laserTrail` listelenmediği için telefonda tuşu da çıkmıyor.
+
+### Özellik fikirleri
+
+- [ ] **Sunum ve Mülakat İçin "Haptic Konuşma Hızı Koçu"** (2026-12-21):
+  - **Amaç:** Sunum ve mülakat sırasında konuşmacının heyecanlanıp fazla hızlanmasını veya sesinin çok kısılmasını anlık olarak fark edip yalnızca kullanıcının hissettiği hafif titreşimle akıllı saat üzerinden uyarmak.
+  - **Çalışma biçimi ve gizlilik:** Mikrofon verisi cihazda anlık olarak işlenir; ses kaydı alınmaz, saklanmaz ve hiçbir yere gönderilmez (yalnızca anlık konuşma temposu ve ses düzeyi ölçümü).
+  - **Uyarı akışı:** Tempo üst eşiği aştığında (fazla hızlanma) veya ses düzeyi alt eşiğin altına düştüğünde (çok kısık ses) iki durum için ayırt edilebilir hafif titreşim desenleriyle Wear OS saatine uyarı gönderilir (mevcut `WearBridge` → `/quickremote/alert` → `AlertService` titreşim altyapısı üzerine kurulabilir).
+  - **Notlar:** Mikrofon izni (`RECORD_AUDIO`) yalnızca özellik açıldığında istenmeli; uygulamaya alındığında `PRIVACY.md` ve Play Veri Güvenliği formu da güncellenmeli.
 
 ### Güvenlik denetiminden açık kalanlar (2026-10)
 
@@ -116,10 +116,17 @@ Dört madde yazıldı (2026-11-17, YAPILANLAR "Güvenlik denetiminden kalan dör
 
 ---
 
+### 2026-12-22 düzeltmeleri ve yeni yazılanlar
+
+- [ ] Kodu yazıldı, denenecek: eski PC uyarısı (PC sürümü `auth`'ta), PDF tam ekranından çıkış tuşu, gösteri dışında saatten siyah/beyaz ekran, kalem kalınlığı ve lazer rengi/boyutu.
+- [ ] **Kayıtlı PIN'lerin taşınması** (`flutter_secure_storage`): eski sürümle bir PC kayıtlıyken güncelle; kısayol ve kutucuk PIN sormadan bağlanmalı, `shared_prefs/FlutterSharedPreferences.xml` içinde PIN kalmamalı.
+- [ ] Telefonda Bluetooth kapatılıp açıldıktan sonra saatin lazeri yeniden akıcı (doğrudan bağlantı geri geliyor).
+
 ## 5. Saatte denenecekler (Galaxy Watch 6)
 
 APK'yı yalnızca `adb -s <saatin seri numarası>` ile kur (bir kez telefona kurulup telefon uygulamasının yerine geçmişti).
 
+- [ ] **Bildirim izni reddedilince çıkan yazı** (2026-12-22): izni reddet, telefonu bilgisayara bağla; yazı bir kez, 8 sn görünmeli, dört satıra sığmalı.
 - [ ] Saat bölümü PowerPoint ile Windows'ta. WPS PDF ile denendi (2026-10-28: Tam ekran, İleri/Geri, lazer, Bitir).
 - [ ] Bağlantı sertleştirmesi (2026-10-24, `49d92a6`: `DirectLink` `SecurityException` yakalıyor, kapanan oturum soket almıyor, yazıcı iş parçacığı oturum başına, `PresentingService` reddedilen `startForeground`'u atlatıyor): saatte bir oturum boyunca, izin oturum ortasında geri alınarak.
 
@@ -142,8 +149,11 @@ Eski deneme listesi `~/Masaüstü/QuickRemote-tasarim-ornekleri/WINDOWS-DENEME.m
   - Eski sürümden güncelleme: `%APPDATA%` altındaki uygulama klasöründe `cert_pwd.txt` gidip `cert_pwd.dpapi` geliyor mu, sertifika aynı kalıyor mu (telefon güvenlik kodu sormadan bağlanmalı)?
   - Temiz kurulum: yalnızca `cert_pwd.dpapi` oluşuyor mu, içinde parola düz metin değil mi? İkinci açılışta sertifika aynı mı?
   - `cert_pwd.dpapi`'yi bozup (birkaç bayt değiştir) ya da klasörü başka bir Windows kullanıcısına kopyalayıp aç: yeni sertifika üretilmeli, telefon güvenlik kodunu sormalı (beklenen davranış). Günlükte "Certificate password could not be decrypted" olmalı, pencere çıkmamalı.
+- [ ] **Sertifikanın özel anahtarı** (2026-12-22, Linux'ta yazıldı): temiz kurulumda sunucu açılıyor mu; önce ve sonra `certutil -user -key` çıktısını karşılaştır, yeni anahtar kalmamalı.
 - [ ] **PowerShell iş işareti** (2026-11-17; sahte süreçle testli, gerçek `powershell.exe` ile denenmedi): notlarında tek başına `___PS_DONE___` satırı olan bir sunuda notlar tam geliyor mu, slayt durumu ve ses kaymıyor mu? Normal kullanımda komutlar ve yoklama eskisi gibi mi (ilk iş 15 sn, sonrakiler 5 sn sınırı)?
 - [ ] **Hız sınırları, gerçek telefonla** (2026-11-17): touchpad, lazer ve Sunucu görünümündeki lazerle hızlı hareket ederken günlükte reddedilen bağlantı ya da takılma var mı? Telefon ağ değiştirip yeniden bağlanırken "too many new connections" görülmemeli.
+- [ ] **WPS'in ana sayfası ve `front`** (2026-12-22, Linux'ta yazıldı): ana sayfa öndeyken `other`, sunum öndeyken `editor` gelmeli. Ana sayfanın başlığı "WPS Office" varsayıldı, ölçülmedi; farklıysa `PdfViewers.wpsFrameKind` düzeltilecek.
+- [ ] **WPS gösterisi biterken "0 / 0"** (kodu yazıldı): gösteriyi bitirince telefonda görünmemeli.
 - [ ] **Slayt resmi**: WPS 12.2'de `Slides(n).Export` (12.1'de çalışıyor). Bu makinede şu an WPS 12.1.0.29162 kurulu; 12.2 klasörü boş.
 - [ ] **Kaplama**: DPI %150 ve iki monitör (%125'te doğru).
 - [ ] **WPS PDF öndeyken Başlat bir kez arkadaki PowerPoint gösterisini açtı** (2026-10-27): WPS 12.1'in PDF sekmesi öndeydi (`fg` doğru okundu), arkada PowerPoint'te Korumalı Görünüm'de bir sunu vardı. F11 yerine `_startPresenter` çalıştı, ~15 sn sonra PowerPoint gösterisi açıldı. Hemen ardından aynı durumda tekrarlanınca F11 doğru basıldı; neden bulunamadı. Kullanıcı o sırada bilgisayarı kullanıyordu, odak bir an başka pencereye geçmiş olabilir. `_startViewer` artık öndeki pencerenin adını günlüğe yazıyor (2026-11-04): tekrar görülürse günlüğe bak. 2026-10-28'de aynı durumda üç kez denendi (Shift+F5 sürümüyle), PowerPoint açılmadı.

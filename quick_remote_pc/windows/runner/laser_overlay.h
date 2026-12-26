@@ -72,7 +72,10 @@ class LaserOverlay {
   void Hide();
   POINT ToScreen(double fx, double fy) const;
 
-  void InkBegin(bool highlighter, uint32_t rgb, POINT at);
+  // [scale] multiplies the usual width (SET_PEN_WIDTH).
+  void InkBegin(bool highlighter, uint32_t rgb, POINT at, double scale);
+  // The dot's color and size (SET_LASER_STYLE); shown from the next move.
+  void SetLaserStyle(uint32_t rgb, double scale);
   void InkTo(POINT to);
   void InkClear();
   // Draws the ink inside [dirty] (monitor pixels) and shows it.
@@ -119,6 +122,11 @@ class LaserOverlay {
   // The one overlay, for the magnifier's refresh timer.
   static LaserOverlay* instance_;
   double radius_ = 10;
+  // AppColors.laser (#FF6A3D) at its usual size until "laserStyle".
+  double laser_r_ = 1.0;
+  double laser_g_ = 0x6A / 255.0;
+  double laser_b_ = 0x3D / 255.0;
+  double laser_scale_ = 1;
   bool laser_ = false;
   ULONGLONG raised_at_ = 0;
   std::vector<Stroke> strokes_;

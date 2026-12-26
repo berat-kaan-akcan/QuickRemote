@@ -66,6 +66,37 @@ void main() {
     return closed.future;
   }
 
+  group('bindAny', () {
+    Future<TlsHandshakeGate> bindAny(Future<RawServerSocket> Function(dynamic, int) bindSocket) =>
+        TlsHandshakeGate.bindAny(0, context, clientKey: (a) => a.address, bindSocket: bindSocket);
+
+    SocketException refused(int code) => SocketException('Failed to create server socket', osError: OSError('', code));
+
+    // Linux booted with ipv6.disable=1, Windows without the protocol.
+    for (final code in [97, 99, 10047, 10049]) {
+      test('listens on IPv4 where the PC has no IPv6 (error $code)', () async {
+        final gate = await bindAny((address, port) {
+          if ((address as InternetAddress).type == InternetAddressType.IPv6) throw refused(code);
+          return RawServerSocket.bind(address, port);
+        });
+        addTearDown(gate.close);
+        expect(gate.address, InternetAddress.anyIPv4);
+      });
+    }
+
+    test('a port in use is no missing IPv6', () async {
+      final tried = <Object?>[];
+      await expectLater(
+        bindAny((address, port) {
+          tried.add(address);
+          throw refused(98);
+        }),
+        throwsA(isA<SocketException>()),
+      );
+      expect(tried, [InternetAddress.anyIPv6]);
+    });
+  });
+
   test('serves HTTP over TLS, large responses included', () async {
     final gate = await bind();
     final server = HttpServer.listenOn(gate);

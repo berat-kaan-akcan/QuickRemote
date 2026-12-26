@@ -60,6 +60,7 @@
     <string name="clock_minutes">%1$d dk</string>
     <string name="clock_minutes_left">%1$d dk kaldı</string>
 
+    <string name="notifications_off">Bildirimler kapalı: ekran uyanınca kumanda değil, saat yüzü gelir. Saatin ayarlarından aç.</string>
     <string name="presenting">Bilgisayara bağlı</string>
     <string name="presenting_channel">Sunum</string>
 </resources>

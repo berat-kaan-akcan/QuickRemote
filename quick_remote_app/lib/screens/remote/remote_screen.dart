@@ -90,7 +90,23 @@ class _RemoteScreenState extends State<RemoteScreen> {
       _hardwareKeyHandler.attach();
 
       _wsRefReady = true;
+      _warnIfPcOutdated();
     });
+  }
+
+  bool _outdatedWarned = false;
+
+  /// Once per remote screen: the PC app is older than this phone's, so
+  /// features may be missing for that reason only.
+  void _warnIfPcOutdated() {
+    if (_outdatedWarned || !_wsRef.isConnected || !_wsRef.pcOutdated) return;
+    _outdatedWarned = true;
+    AppSnackbar.show(
+      context,
+      message: context.l10n.pcAppOutdated,
+      type: SnackbarType.info,
+      duration: const Duration(seconds: 6),
+    );
   }
 
   void _onConnectionChanged() {
@@ -165,6 +181,8 @@ class _RemoteScreenState extends State<RemoteScreen> {
         type: SnackbarType.success,
         duration: const Duration(seconds: 2),
       );
+      // A remote opened while still connecting learns the PC's version now.
+      _warnIfPcOutdated();
     }
   }
 
@@ -215,6 +233,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
         timer: _timer,
         inks: _inks,
         onInk: (tool, bgr) => setState(() => _inks[tool] = bgr),
+        overlayStyle: ws.overlayStyle,
       );
     } else if (_currentTab == 2) {
       body = MediaControlView(ws: ws);

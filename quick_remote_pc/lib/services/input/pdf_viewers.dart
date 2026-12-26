@@ -123,6 +123,22 @@ class PdfViewers {
     return exe;
   }
 
+  /// SLIDE_STATE's `front` for WPS's own window (wps.exe) titled [title]:
+  /// WPS 12 keeps its home page, documents, sheets and presentations as tabs
+  /// of one window, so only the title tells them apart. The home page has no
+  /// file to name (assumed "WPS Office", not measured); whatever is not known
+  /// to be something else counts as a presentation, as a new one, whose name
+  /// has no extension.
+  static String wpsFrameKind(String title) {
+    final page = title.trim().toLowerCase();
+    if (page == 'wps office' || _wpsOtherFile.hasMatch(page)) return FrontWindow.other;
+    return FrontWindow.editor;
+  }
+
+  /// WPS's text documents and sheets: "rapor.docx - WPS Office".
+  static final _wpsOtherFile =
+      RegExp(r'\.(docx?|docm|dotx?|wps|wpt|rtf|txt|xlsx?|xlsm|csv|et|ett)( - wps office)?$');
+
   /// The names [forProgram] and [kindOf] get for a Linux window of the
   /// WM_CLASS names [wmClass] titled [title]: the presentation site first
   /// when it is a browser showing one.

@@ -1,6 +1,7 @@
 package com.quickremote.quick_remote_app
 
 import android.bluetooth.BluetoothAdapter
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.wifi.WifiManager
@@ -23,7 +24,8 @@ class MainActivity : FlutterActivity() {
     private val BT_HID_METHOD_CHANNEL = "com.quickremote.quick_remote_app/bt_hid"
     private val BT_HID_EVENT_CHANNEL  = "com.quickremote.quick_remote_app/bt_hid_events"
 
-    private lateinit var btHidService: BluetoothHidService
+    /** Null below Android 9, which has no Bluetooth keyboard for apps. */
+    private var btHidService: BluetoothHidService? = null
 
     /** Answer to the pending "requestDiscoverable" call. */
     private var pendingDiscoverable: MethodChannel.Result? = null
@@ -35,6 +37,7 @@ class MainActivity : FlutterActivity() {
     private var wifiLock: WifiManager.WifiLock? = null
 
     private val DEVICE_CHANNEL = "com.quickremote.quick_remote_app/device"
+    private var sessionChannel: MethodChannel? = null
     private var btEventSink: EventChannel.EventSink? = null
 
     /** Recreated from a saved state: its intent's link was taken before. */
@@ -61,6 +64,10 @@ class MainActivity : FlutterActivity() {
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LaunchLink.CHANNEL),
             restored,
         )
+
+        // ── The background session's foreground service (SessionService.kt) ─
+        sessionChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SessionService.CHANNEL)
+            .also { SessionService.attach(this, it) }
 
         // ── Volume key channel (unchanged) ─────────────────────────────────
         volumeMethodChannel = MethodChannel(
@@ -107,18 +114,29 @@ class MainActivity : FlutterActivity() {
         )
 
         // ── Bluetooth HID service setup ────────────────────────────────────
-        btHidService = BluetoothHidService(applicationContext)
         var lastState: String? = null
-        
-        btHidService.onStateChanged = { state ->
-            lastState = state
-            runOnUiThread { btEventSink?.success(state) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            btHidService = BluetoothHidService(applicationContext).apply {
+                onStateChanged = { state ->
+                    lastState = state
+                    runOnUiThread { btEventSink?.success(state) }
+                }
+            }
         }
 
         // Method channel: commands from Flutter → native
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger, BT_HID_METHOD_CHANNEL
         ).setMethodCallHandler { call, result ->
+            val btHidService = btHidService
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || btHidService == null) {
+                when (call.method) {
+                    "isSupported", "requestEnable" -> result.success(false)
+                    "requestDiscoverable" -> result.success(0)
+                    else -> result.success(null)
+                }
+                return@setMethodCallHandler
+            }
             when (call.method) {
                 "isSupported" -> result.success(btHidService.isSupported())
 
@@ -157,7 +175,10 @@ class MainActivity : FlutterActivity() {
                     try {
                         startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
                         result.success(true)
-                    } catch (e: Exception) {
+                    } catch (_: SecurityException) {
+                        // Without BLUETOOTH_CONNECT.
+                        result.success(false)
+                    } catch (_: ActivityNotFoundException) {
                         result.success(false)
                     }
                 }
@@ -295,8 +316,8 @@ class MainActivity : FlutterActivity() {
         WearRelay.detach(applicationContext)
         LaunchLink.detach(applicationContext)
         releaseWifiLock()
-        // lateinit: unset when the Activity dies before the engine was configured.
-        if (::btHidService.isInitialized) btHidService.stopAdvertising()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) btHidService?.stopAdvertising()
+        SessionService.detach(applicationContext, sessionChannel)
         super.onDestroy()
     }
 }
